@@ -8,8 +8,8 @@
   const sliders = [ // setting, label, min, max, step, how the value reads
     ['strokes', 'Strokes', 0.01, 0.31, 0.01, () => ink.count],
     ['trail', 'Trail length', 20, 160, 1],
-    ['jitter', 'Shake', 0, 16, 0.5],
-    ['distance', 'Web reach', 100, 3800, 50, value => `${Math.round(Math.sqrt(value))} px`],
+    ['jitter', 'Noise', 0, 16, 0.5],
+    ['distance', 'Neighborhood size', 100, 3800, 50, value => `${Math.round(Math.sqrt(value))} px`],
     ['shadedOpacity', 'Ink strength', 0.01, 0.31, 0.01, percent],
     ['speed', 'Speed', 0, 14, 0.2],
     ['behindText', 'Ink behind text', 0, 0.5, 0.05, percent],
