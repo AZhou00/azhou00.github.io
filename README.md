@@ -5,7 +5,7 @@ Plain HTML, CSS and JavaScript, with no build step and no dependencies.
 | To change | Edit |
 | --- | --- |
 | Name, titles, links | `index.html` |
-| Bio | `input/intro.md` (paragraphs, `##` headings, links, raw HTML) |
+| Bio | `input/intro.md` (paragraphs, `##` headings, links, raw HTML; `<img class="photo">` floats right, add `left` for left) |
 | Publications | `input/papers.bib` (`preview` names a file in `input_image/`) |
 | CV | `input_pdf/AlanZhouCV.pdf` |
 | Look | `style.css` |
