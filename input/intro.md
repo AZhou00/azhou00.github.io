@@ -1,6 +1,7 @@
-Hi, this is Alan, 周俊哲 :) I am an incoming researcher at Two Sigma Investment.
+Hi, this is Alan. I'm a researcher at Two Sigma Investments, and I'm also working
+on theoretical and observational cosmology.
 I earned my Ph.D. in Physics from the University of Chicago under Prof.
-Scott Dodelson, where I worked on (and am still working on) cosmology, astrophysics, and statistical learning and
+Scott Dodelson, where I worked on cosmology, astrophysics, and statistical learning and
 inference. I use deep probabilistic models to reconstruct the evolutionary
 trajectory of our universe using large observational data sets. I like forward
 probabalistic modeling, differentiable algorithms, and finding patterns across
