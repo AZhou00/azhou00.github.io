@@ -94,7 +94,7 @@ header { margin-bottom: 2rem; padding-bottom: 1rem; border-bottom: 1px solid var
   z-index: -1; /* above the canvas, below the text */
   background: var(--bg);
   box-shadow: 0 0 24px 16px var(--bg);
-  opacity: calc(1 - var(--behind-text, 0.25));
+  opacity: calc(1 - var(--behind-text, 0.2));
   pointer-events: none;
 }
 .paper .quiet::before { box-shadow: 0 0 12px 8px var(--bg); } /* tighter, to stop short of the figure */

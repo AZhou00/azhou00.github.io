@@ -12,7 +12,7 @@
     ['distance', 'Neighborhood size', 100, 3800, 50, value => `${Math.round(Math.sqrt(value))} px`],
     ['shadedOpacity', 'Ink strength', 0.01, 0.31, 0.01, percent],
     ['speed', 'Speed', 0, 14, 0.2],
-    ['behindText', 'Ink behind text', 0, 0.5, 0.05, percent],
+    ['behindText', 'Ink behind text', 0, 0.4, 0.05, percent],
   ];
   const resized = ['strokes', 'trail']; // these need new buffers
   const defaults = { ...ink.settings };
