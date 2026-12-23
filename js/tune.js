@@ -1,70 +1,77 @@
-// Temporary: sliders for tuning the stroke background in the demo.
-// Remove this file and its script tag before the site goes live.
+// The wrench in the footer: sliders for the background strokes, styled in style.css.
+// Changes are for this visit only; a reload brings back the defaults set in background.js.
 (() => {
   const ink = window.ink;
-  if (!ink) return;
+  if (!ink) return; // no WebGL, so nothing to tune
 
-  const sliders = [ // setting, label, min, max, step; defaults sit mid-slider (jitter's is zero, its lowest)
-    ['strokes', 'Number of strokes', 0.01, 0.31, 0.01],
+  const percent = value => `${Math.round(value * 100)}%`;
+  const sliders = [ // setting, label, min, max, step, how the value reads
+    ['strokes', 'Strokes', 0.01, 0.31, 0.01, () => ink.count],
     ['trail', 'Trail length', 20, 160, 1],
-    ['jitter', 'Jitter', 0, 16, 0.5],
-    ['distance', 'Connection distance', 100, 3800, 50],
-    ['shadedOpacity', 'Line opacity', 0.01, 0.31, 0.01],
+    ['jitter', 'Shake', 0, 16, 0.5],
+    ['distance', 'Web reach', 100, 3800, 50, value => `${Math.round(Math.sqrt(value))} px`],
+    ['shadedOpacity', 'Ink strength', 0.01, 0.31, 0.01, percent],
     ['speed', 'Speed', 0, 14, 0.2],
-    ['behindText', 'Strength behind text', 0, 0.5, 0.05],
+    ['behindText', 'Ink behind text', 0, 0.5, 0.05, percent],
   ];
   const resized = ['strokes', 'trail']; // these need new buffers
   const defaults = { ...ink.settings };
 
-  const style = document.createElement('style');
-  style.textContent = `
-    #tune { position: fixed; right: 12px; bottom: 12px; z-index: 2; box-sizing: border-box;
-      max-height: calc(100vh - 72px); overflow: auto; background: var(--bg); color: var(--text);
-      border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.12);
-      font: 13px/1.3 system-ui, sans-serif; }
-    #tune summary { padding: 10px 14px; cursor: pointer; font-weight: 600; }
-    #tune form { width: 220px; padding: 0 14px 10px; }
-    #tune label { display: block; }
-    #tune .check { margin-bottom: 6px; }
-    #tune .check input { margin: 0 5px 0 0; vertical-align: -1px; accent-color: var(--link); }
-    #tune output { float: right; font-variant-numeric: tabular-nums; }
-    #tune input[type=range] { display: block; width: 100%; height: 19px; margin: 0; accent-color: var(--link); }
-    #tune textarea { box-sizing: border-box; width: 100%; height: 72px; margin: 6px 0; resize: none;
-      font: 11px/1.3 ui-monospace, monospace; background: transparent; color: inherit;
-      border: 1px solid var(--line); border-radius: 6px; }
-    #tune button { font: inherit; padding: 6px 12px; margin-right: 6px; cursor: pointer;
-      background: transparent; color: inherit; border: 1px solid var(--line); border-radius: 6px; }
-    @media (max-width: 600px) { #tune { max-height: 55vh; } } /* leave room to watch the strokes */
-  `;
-  document.head.append(style);
+  document.querySelector('footer').insertAdjacentHTML('beforeend', `
+    <button type="button" id="tune-toggle" aria-label="Background settings" title="Background settings"
+      aria-controls="tune" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6
+        6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z"/></svg>
+    </button>
+    <form id="tune" role="dialog" aria-labelledby="tune-title" autocomplete="off">
+      <div class="head"><p id="tune-title">Background ink</p>
+        <button type="button" name="close" aria-label="Close">&times;</button></div>
+      ${sliders.map(([key, label, min, max, step]) => `<label>${label} <output></output>
+        <input type="range" name="${key}" min="${min}" max="${max}" step="${step}"></label>`).join('')}
+      <label class="check"><input type="checkbox" name="join"> Link neighboring strokes</label>
+      <p class="actions"><button type="button" name="restore">Reset</button>
+        <button type="button" name="copy">Copy settings</button></p>
+      <textarea readonly hidden aria-label="Current settings"></textarea>
+    </form>`);
 
-  const panel = document.createElement('details');
-  panel.id = 'tune';
-  panel.innerHTML = `<summary>Tune strokes</summary><form>
-    <label class="check"><input type="checkbox" name="join">Join neighboring strokes</label>
-    ${sliders.map(([key, label, min, max, step]) =>
-    `<label>${label} <output></output><input type="range" name="${key}" min="${min}" max="${max}" step="${step}"></label>`
-  ).join('')}<textarea readonly aria-label="Current settings"></textarea>
-    <button type="button" name="copy">Copy settings</button><button type="button" name="restore">Reset</button></form>`;
-  document.body.append(panel);
-
-  const form = panel.querySelector('form');
+  const toggle = document.getElementById('tune-toggle');
+  const form = document.getElementById('tune');
   const text = form.querySelector('textarea');
 
   function show() {
-    const { brush, join } = ink.settings;
-    form.elements.join.checked = join;
-    const values = [`brush=${brush}`];
-    for (const [key] of sliders) {
+    form.elements.join.checked = ink.settings.join;
+    for (const [key, , min, max, , read = value => value] of sliders) {
       const input = form.elements[key], value = ink.settings[key];
       input.value = value;
-      input.previousElementSibling.textContent = key === 'strokes' ? `${value} (${ink.count})`
-        : key === 'distance' ? `${value} (${Math.round(Math.sqrt(value))} px)` : value;
-      values.push(`${key}=${value}`);
+      input.style.setProperty('--fill', percent((value - min) / (max - min)));
+      input.previousElementSibling.textContent = read(value);
     }
-    values.push(`join=${join ? 'on' : 'off'}`);
-    text.value = `${values.join(', ')} (${ink.count} strokes on a ${innerWidth}x${innerHeight} screen)`;
     form.elements.copy.textContent = 'Copy settings';
+    text.hidden = true;
+  }
+
+  function settingsText() {
+    const { brush, join } = ink.settings;
+    const values = sliders.map(([key]) => `${key}=${ink.settings[key]}`).join(', ');
+    return `brush=${brush}, ${values}, join=${join ? 'on' : 'off'} `
+      + `(${ink.count} strokes on a ${innerWidth}x${innerHeight} screen)`;
+  }
+
+  const isOpen = () => form.classList.contains('open');
+
+  function open(wanted) {
+    // Sit just above the wrench, and stay there while the page scrolls.
+    if (wanted) {
+      const lift = Math.max(innerHeight - toggle.getBoundingClientRect().top + 8, 12);
+      form.style.setProperty('--lift', `${lift}px`);
+    }
+    form.classList.toggle('open', wanted);
+    toggle.setAttribute('aria-expanded', wanted);
+  }
+
+  function close() {
+    open(false);
+    toggle.focus({ preventScroll: true });
   }
 
   let queued = false;
@@ -80,7 +87,14 @@
     });
   }
 
+  toggle.addEventListener('click', () => open(!isOpen()));
+  form.elements.close.addEventListener('click', close);
+  addEventListener('keydown', event => {
+    if (event.key === 'Escape' && isOpen()) close();
+  });
+  form.addEventListener('submit', event => event.preventDefault());
   form.addEventListener('input', ({ target }) => {
+    if (target === text) return;
     ink.settings[target.name] = target.type === 'checkbox' ? target.checked : Number(target.value);
     apply(resized.includes(target.name));
   });
@@ -91,11 +105,13 @@
   form.elements.copy.addEventListener('click', async () => {
     const button = form.elements.copy;
     try {
-      await navigator.clipboard.writeText(text.value);
+      await navigator.clipboard.writeText(settingsText());
       button.textContent = 'Copied';
     } catch {
-      text.select(); // the clipboard is blocked here, so leave the text ready to copy by hand
-      button.textContent = 'Selected, now copy';
+      text.value = settingsText(); // the clipboard is blocked here, so show the text to copy by hand
+      text.hidden = false;
+      text.select();
+      button.textContent = 'Select and copy';
     }
   });
   show();
