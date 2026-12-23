@@ -1,7 +1,7 @@
-Hi, this is Alan. I'm a researcher at Two Sigma Investments, and I'm also working
+Hi, this is Alan! I'm a researcher at Two Sigma Investments, and I'm also working
 on theoretical and observational cosmology.
 I earned my Ph.D. in Physics from the University of Chicago under Prof.
-Scott Dodelson, where I worked on cosmology, astrophysics, and statistical learning and
+Scott Dodelson, where I worked on (and still do) cosmology, astrophysics, and statistical learning and
 inference. I use deep probabilistic models to reconstruct the evolutionary
 trajectory of our universe using large observational data sets. I like forward
 probabilistic modeling, differentiable algorithms, and finding patterns across
@@ -22,5 +22,5 @@ Fellow](https://www.janestreet.com/join-jane-street/programs-and-events/grf-prof
 In case you are wondering - the background is a doppler shifted PhysRevE.50.R647 case R attractor!
 <br/>
 ## A short bio
-I grew up in Beijing, China. I attended high school in [Pebble Beach CA](https://stevensonschool.org/) (after a short stay in Miami), went to [Duke University](https://duke.edu/) for undergrad, spent two years at [Carnegie Mellon University](https://www.cmu.edu/), and am currently at [UChicago](https://www.uchicago.edu). I enjoy exploring all the little corners of this world! Before working on cosmology, I researched at the Large Hadron Collider at [CERN](https://www.home.cern/) in Geneva, did classical archeology and early modern art history in Rome, studied at the [Duke Kunshan](https://www.dukekunshan.edu.cn/) campus near Shanghai, and was very interested in [QFT and nuclear theories](https://arxiv.org/abs/2111.13780)! I was incredibly lucky to have met so many great mentors, who showed me how all these fields shared the same indelible human touch. I am really looking forward to sharing some of this journey here, and please bear with me as I figure out how this website works!
+I grew up in Beijing, China. I attended high school in [Pebble Beach CA](https://stevensonschool.org/) (after a short stay in Miami), went to [Duke University](https://duke.edu/) for undergrad, spent two years at [Carnegie Mellon University](https://www.cmu.edu/), and then at [UChicago](https://www.uchicago.edu). I enjoy exploring all the little corners of this world! Before working on cosmology, I researched at the Large Hadron Collider at [CERN](https://www.home.cern/) in Geneva, did classical archeology and early modern art history in Rome, studied at the [Duke Kunshan](https://www.dukekunshan.edu.cn/) campus near Shanghai, and was very interested in [QFT and nuclear theories](https://arxiv.org/abs/2111.13780)! I was incredibly lucky to have met so many great mentors, who showed me how all these fields shared the same indelible human touch. I am really looking forward to sharing some of this journey here, and please bear with me as I figure out how this website works!
 
