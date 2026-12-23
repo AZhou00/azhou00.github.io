@@ -1,4 +1,4 @@
-// Ink dots with shaky brush trails, following the flow of Sprott case R (Phys. Rev. E 50, R647). They are
+// Ink dots with shaky, furry brush trails, following the flow of Sprott case R (Phys. Rev. E 50, R647). They are
 // re-seeded all over the page and Doppler-tinted towards blue-black or crimson-black along the line of sight.
 (() => {
   const TRAIL = 40;          // stored positions per stroke
@@ -6,6 +6,7 @@
   const SPEED = 0.13;        // attractor time per second
   const CENTER = [-0.5, 0.9, -0.4];
   const DISTANCE = 15;
+  const HAIRS = [2, 4, 7];      // each position grows one hair per entry, shaped by the position that many steps newer
   const FLOATS = 7;          // x, y, across, along, alpha, tint, seed
 
   const canvas = document.getElementById('background');
@@ -15,10 +16,11 @@
   const count = Math.round(Math.min(900, Math.max(180, innerWidth * innerHeight / 1800)));
   const trails = new Float32Array(count * TRAIL * 3);
   const strokes = Array.from({ length: count }, () => ({ velocity: [0, 0, 0] }));
-  const wobble = new Float32Array(count * TRAIL * 2); // sideways shake in pixels and brush pressure, per position
-  // Two vertices per stored position for the trails, then one per stroke for its dot.
+  const wobble = new Float32Array(count * TRAIL * 4); // shake, brush pressure and a random x, y offset, per position
+  // Two vertices per stored position for the trails, one per stroke for its dot, then two per hair.
   const firstDot = count * TRAIL * 2;
-  const vertices = new Float32Array((firstDot + count) * FLOATS);
+  const firstHair = firstDot + count;
+  const vertices = new Float32Array((firstHair + count * TRAIL * HAIRS.length * 2) * FLOATS);
 
   const vertex = `#version 300 es
     in vec2 point, shape;
@@ -38,7 +40,7 @@
     precision highp float;
     in vec2 coord;
     in vec3 ink; // alpha, tint, seed
-    uniform bool isDot;
+    uniform int part; // 0 trail, 1 dot, 2 hair
     out vec4 result;
     float hash(float n) { return fract(sin(n) * 43758.5453); }
     float noise(float x) {
@@ -46,8 +48,14 @@
       return mix(hash(floor(x)), hash(floor(x) + 1.0), f * f * (3.0 - 2.0 * f));
     }
     void main() {
+      vec3 dye = ink.y > 0.0 ? vec3(0.40, 0.07, 0.13) : vec3(0.07, 0.16, 0.34);
+      vec3 color = mix(vec3(0.11, 0.09, 0.08), dye, abs(ink.y));
+      if (part == 2) {
+        result = vec4(color, ink.x); // hairs build up where they cross
+        return;
+      }
       float mask;
-      if (isDot) {
+      if (part == 1) {
         mask = smoothstep(1.0, 0.7, length(gl_PointCoord * 2.0 - 1.0));
       } else {
         // Bristles separate and run dry towards the tail.
@@ -55,8 +63,6 @@
         mask = smoothstep(1.0, 0.5, abs(coord.x)) * smoothstep(-0.15, 0.15, bristle + 0.35 - 0.7 * coord.y)
           * (1.0 - 0.6 * coord.y);
       }
-      vec3 dye = ink.y > 0.0 ? vec3(0.40, 0.07, 0.13) : vec3(0.07, 0.16, 0.34);
-      vec3 color = mix(vec3(0.11, 0.09, 0.08), dye, abs(ink.y));
       vec3 paper = vec3(236.0, 227.0, 207.0) / 255.0; // --bg in style.css
       result = vec4(mix(paper, color, ink.x * mask), 1.0);
     }`;
@@ -71,7 +77,7 @@
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return console.error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
-  const [uView, uRatio, uIsDot] = ['view', 'ratio', 'isDot'].map(name => gl.getUniformLocation(program, name));
+  const [uView, uRatio, uPart] = ['view', 'ratio', 'part'].map(name => gl.getUniformLocation(program, name));
 
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, vertices.byteLength, gl.DYNAMIC_DRAW);
@@ -91,9 +97,8 @@
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
 
-  // Keep the darker colour where ink overlaps, so a dot and its trail join without a blot.
   gl.enable(gl.BLEND);
-  gl.blendEquation(gl.MIN);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   gl.clearColor(236 / 255, 227 / 255, 207 / 255, 1); // paper is --bg in style.css
 
   const pointer = { x: 0, y: 0 };
@@ -132,7 +137,7 @@
     const start = CENTER.map((center, k) => center + m[3 * k] * x + m[3 * k + 1] * y + m[3 * k + 2] * z);
     for (let j = 0; j < TRAIL; j++) {
       trails.set(start, (i * TRAIL + j) * 3);
-      wobble.set([0, 1], (i * TRAIL + j) * 2);
+      wobble.set([0, 1, 0, 0], (i * TRAIL + j) * 4);
     }
     Object.assign(strokes[i], {
       age: 0,
@@ -150,11 +155,13 @@
       const head = i * TRAIL * 3;
       if (store) {
         trails.copyWithin(head + 3, head, head + (TRAIL - 1) * 3);
-        const w = i * TRAIL * 2;
-        wobble.copyWithin(w + 2, w, w + (TRAIL - 1) * 2);
+        const w = i * TRAIL * 4;
+        wobble.copyWithin(w + 4, w, w + (TRAIL - 1) * 4);
         // A smoothed random walk: an unsteady hand that shakes sideways and presses unevenly.
         wobble[w] = 0.82 * wobble[w] + random(0.9);
         wobble[w + 1] = 0.6 * wobble[w + 1] + 0.4 * (1 + random(0.9));
+        wobble[w + 2] = random(1);
+        wobble[w + 3] = random(1);
       }
       const x = trails[head], y = trails[head + 1], z = trails[head + 2];
       stroke.age += seconds;
@@ -178,6 +185,7 @@
 
   function draw() {
     let v = 0;
+    let h = firstHair * FLOATS;
     strokes.forEach((stroke, i) => {
       let headDepth = DISTANCE;
       for (let j = 0; j < TRAIL; j++) {
@@ -212,12 +220,26 @@
         const dy = screen[before * 2 + 1] - screen[after * 2 + 1];
         const length = Math.hypot(dx, dy) || 1;
         const along = run[TRAIL - 1] ? run[j] / run[TRAIL - 1] : 0;
-        const w = (i * TRAIL + j) * 2;
-        const half = stroke.size * wobble[w + 1] * Math.max(1 - along, 0) ** 0.6;
+        const w = (i * TRAIL + j) * 4;
+        const half = 0.5 * stroke.size * wobble[w + 1] * Math.max(1 - along, 0) ** 0.6;
         const x = screen[j * 2] - wobble[w] * dy / length;
         const y = screen[j * 2 + 1] + wobble[w] * dx / length;
         if (j === 0) {
-          vertices.set([x, y, 2.5 * stroke.size, 0, alpha, tint, stroke.seed], (firstDot + i) * FLOATS);
+          vertices.set([x, y, 1.6 * stroke.size, 0, alpha, tint, stroke.seed], (firstDot + i) * FLOATS);
+        }
+        // Fur, after the neighbour-point brush of Mr. doob's Harmony: reach towards a nearby newer point,
+        // loosely, and draw the hair the opposite way.
+        for (const step of HAIRS) {
+          if (j < step) continue;
+          const n = j - step;
+          const reach = 5 * stroke.size;
+          const hx = screen[n * 2] + reach * wobble[(i * TRAIL + n) * 4 + 2] - screen[j * 2];
+          const hy = screen[n * 2 + 1] + reach * wobble[(i * TRAIL + n) * 4 + 3] - screen[j * 2 + 1];
+          // Where positions bunch up the hairs would pile into a blot, so they fade out there.
+          const fade = 0.8 * alpha * (1 - 0.7 * along) * smooth(0.5, 3, run[j] - run[j - 1]);
+          vertices.set([x + 0.15 * hx, y + 0.15 * hy, 0, along, fade, tint, stroke.seed], h);
+          vertices.set([x - 0.85 * hx, y - 0.85 * hy, 0, along, 0, tint, stroke.seed], h + FLOATS);
+          h += 2 * FLOATS;
         }
         for (let side = -1; side <= 1; side += 2) {
           vertices[v++] = x - side * half * dy / length;
@@ -231,12 +253,17 @@
       }
     });
 
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertices);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertices, 0, h);
     gl.uniform2f(uView, width, height);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.uniform1i(uIsDot, false);
+    gl.blendEquation(gl.FUNC_ADD);
+    gl.uniform1i(uPart, 2);
+    gl.drawArrays(gl.LINES, firstHair, h / FLOATS - firstHair);
+    // Keep the darker colour where ink overlaps, so a dot and its trail join without a blot.
+    gl.blendEquation(gl.MIN);
+    gl.uniform1i(uPart, 0);
     gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_INT, 0);
-    gl.uniform1i(uIsDot, true);
+    gl.uniform1i(uPart, 1);
     gl.drawArrays(gl.POINTS, firstDot, count);
   }
 
