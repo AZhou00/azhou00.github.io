@@ -17,7 +17,7 @@
     trail: 90,           // stored positions per stroke
     jitter: 0,           // sideways shake
     speed: 7,
-    behindText: 0.4,     // how strong the strokes stay behind the intro, in its box (style.css)
+    behindText: 0.25,    // how strong the strokes stay behind the paragraphs, in their boxes (style.css)
     // Shaded brush.
     distance: 1950,      // join positions whose squared distance in pixels is below this
     shadedOpacity: 0.16,

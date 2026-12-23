@@ -85,7 +85,7 @@ header { margin-bottom: 2rem; padding-bottom: 1rem; border-bottom: 1px solid var
 #intro { font-size: 1.1rem; line-height: 1.4; }
 #intro p:first-child { margin-top: 0; }
 
-/* A sheet of paper colour, soft at the edges, holds the strokes back behind the opening paragraphs. */
+/* A sheet of paper colour, soft at the edges, holds the strokes back behind each section's paragraphs. */
 .quiet { position: relative; }
 .quiet::before {
   content: '';
@@ -94,7 +94,7 @@ header { margin-bottom: 2rem; padding-bottom: 1rem; border-bottom: 1px solid var
   z-index: -1; /* above the canvas, below the text */
   background: var(--bg);
   box-shadow: 0 0 24px 16px var(--bg);
-  opacity: calc(1 - var(--behind-text, 0.4));
+  opacity: calc(1 - var(--behind-text, 0.25));
   pointer-events: none;
 }
 

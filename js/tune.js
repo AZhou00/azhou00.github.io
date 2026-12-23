@@ -11,7 +11,7 @@
     ['distance', 'Connection distance', 100, 3800, 50],
     ['shadedOpacity', 'Line opacity', 0.01, 0.31, 0.01],
     ['speed', 'Speed', 0, 14, 0.2],
-    ['behindText', 'Strength behind intro', 0, 0.8, 0.05],
+    ['behindText', 'Strength behind text', 0, 0.5, 0.05],
   ];
   const resized = ['strokes', 'trail']; // these need new buffers
   const defaults = { ...ink.settings };
