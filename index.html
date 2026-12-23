@@ -1,74 +1,58 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="google-site-verification" content="ca18d2903a599c43" />
-    <title>Alan Junzhe Zhou</title>
-    <link rel="stylesheet" href="style.css">
-    
-    <!-- Core Three.js -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    
-    <!-- Post-Processing Dependencies -->
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/AfterimageShader.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
-    
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/AfterimagePass.js"></script>
-
-    <!-- Markdown Parser -->
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ece3cf">
+  <meta name="google-site-verification" content="ca18d2903a599c43">
+  <title>Alan Junzhe Zhou</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="js/content.js" defer></script>
+  <script src="js/background.js" defer></script>
+  <script src="js/tune.js" defer></script>
 </head>
 <body>
+  <canvas id="background" aria-hidden="true"></canvas>
 
-    <div id="canvas-container"></div>
+  <nav>
+    <a href="https://inspirehep.net/authors/1978707?ui-citation-summary=true" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12,2A10,10 0 0,1 22,12A10,10 0 0,1 12,22A10,10 0 0,1 2,12A10,10 0 0,1 12,2M12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20A8,8 0 0,0 20,12A8,8 0 0,0 12,4M12,6A6,6 0 0,1 18,12A6,6 0 0,1 12,18A6,6 0 0,1 6,12A6,6 0 0,1 12,6M12,8A4,4 0 0,0 8,12A4,4 0 0,0 12,16A4,4 0 0,0 16,12A4,4 0 0,0 12,8Z"/></svg>
+      INSPIRE HEP
+    </a>
+    <a href="https://www.linkedin.com/in/junzhe-alan-zhou" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.32 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.79M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z"/></svg>
+      LinkedIn
+    </a>
+    <a href="input_pdf/AlanZhouCV.pdf" target="_blank">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
+      CV
+    </a>
+    <a href="mailto:ajzhou@uchicago.edu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>
+      Email
+    </a>
+  </nav>
 
-    <!-- Fixed Header Links -->
-    <nav class="top-nav">
-        <a href="mailto:ajzhou@uchicago.edu" class="icon-link">
-            <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>
-            Email
-        </a>
-        <a href="https://inspirehep.net/authors/1978707?ui-citation-summary=true" target="_blank" class="icon-link">
-            <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M12,2A10,10 0 0,1 22,12A10,10 0 0,1 12,22A10,10 0 0,1 2,12A10,10 0 0,1 12,2M12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20A8,8 0 0,0 20,12A8,8 0 0,0 12,4M12,6A6,6 0 0,1 18,12A6,6 0 0,1 12,18A6,6 0 0,1 6,12A6,6 0 0,1 12,6M12,8A4,4 0 0,0 8,12A4,4 0 0,0 12,16A4,4 0 0,0 16,12A4,4 0 0,0 12,8Z" /></svg>
-            INSPIRE HEP
-        </a>
-        <a href="input_pdf/AlanZhouCV.pdf" target="_blank" class="icon-link">
-            <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
-            CV
-        </a>
-    </nav>
+  <main>
+    <section>
+      <header>
+        <h1><b>Alan</b> Junzhe Zhou</h1>
+        <p class="subtitle">Quant researcher @ Two Sigma Investments</p>
+        <p class="subtitle">Cosmology | astrophysics | deep probabilistic learning @ UChicago</p>
+      </header>
+      <div class="bio">
+        <div id="intro"></div>
+      </div>
+    </section>
 
-    <main id="content">
-        <section id="intro-section" class="glass-panel">
-            <header class="main-header">
-                <h1><b>Alan</b> Junzhe Zhou</h1>
-                <p class="subtitle">Researcher @ Two Sigma Investment</p>
-                <p class="subtitle">Cosmology - Astrophysics - Deep Probabalistic Learning @ UChicago</p>
-            </header>
+    <section>
+      <h2>Selected publications</h2>
+      <div id="papers"></div>
+    </section>
 
-            <div class="bio-wrapper">
-                <img src="input_image/profile.jpg" alt="Alan Junzhe Zhou" class="profile-pic">
-                <div id="intro-text">Loading Bio...</div>
-            </div>
-        </section>
-
-        <section id="papers-section" class="glass-panel">
-            <h2>Publications</h2>
-            <div id="paper-list">Loading Papers...</div>
-        </section>
-        
-        <footer>
-            <p>&copy; 2025 Alan Junzhe Zhou</p>
-        </footer>
-    </main>
-
-    <script src="js/background.js"></script>
-    <script src="js/loader.js"></script>
+    <footer>
+      <p>&copy; 2026 Alan Junzhe Zhou</p>
+    </footer>
+  </main>
 </body>
 </html>
