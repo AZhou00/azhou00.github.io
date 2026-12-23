@@ -85,6 +85,19 @@ header { margin-bottom: 2rem; padding-bottom: 1rem; border-bottom: 1px solid var
 #intro { font-size: 1.1rem; line-height: 1.4; }
 #intro p:first-child { margin-top: 0; }
 
+/* A sheet of paper colour, soft at the edges, holds the strokes back behind the opening paragraphs. */
+.quiet { position: relative; }
+.quiet::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1; /* above the canvas, below the text */
+  background: var(--bg);
+  box-shadow: 0 0 24px 16px var(--bg);
+  opacity: calc(1 - var(--behind-text, 0.4));
+  pointer-events: none;
+}
+
 #papers {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

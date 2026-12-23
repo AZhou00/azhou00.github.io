@@ -17,7 +17,7 @@
     trail: 90,           // stored positions per stroke
     jitter: 0,           // sideways shake
     speed: 7,
-    behindText: 0.4,     // how strong the strokes stay across the text column
+    behindText: 0.4,     // how strong the strokes stay behind the intro, in its box (style.css)
     // Shaded brush.
     distance: 1950,      // join positions whose squared distance in pixels is below this
     shadedOpacity: 0.16,
@@ -35,12 +35,9 @@
   const vertex = `#version 300 es
     in vec2 point, paint; // paint is alpha, tint
     uniform vec2 view;
-    uniform vec3 quiet; // left and right edges of the text column, and the strength left inside it
     out vec2 ink;
     void main() {
-      float inside = smoothstep(quiet.x - 140.0, quiet.x + 20.0, point.x)
-        * (1.0 - smoothstep(quiet.y - 20.0, quiet.y + 140.0, point.x));
-      ink = vec2(paint.x * mix(1.0, quiet.z, inside), paint.y);
+      ink = paint;
       gl_Position = vec4(point / view * 2.0 - 1.0, 0.0, 1.0);
     }`;
 
@@ -64,8 +61,6 @@
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return console.error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
   const uView = gl.getUniformLocation(program, 'view');
-  const uQuiet = gl.getUniformLocation(program, 'quiet');
-  const column = document.querySelector('header'); // as wide as the text
 
   const vertices = new Float32Array(LINES * 2 * FLOATS);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -326,9 +321,6 @@
     if (!h) return;
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertices, 0, h);
     gl.uniform2f(uView, width, height);
-    // On phones the text fills the screen, so everything fades, a little less.
-    const { left, right } = column.getBoundingClientRect(), phone = width <= 600, faint = settings.behindText;
-    gl.uniform3f(uQuiet, phone ? -1e4 : left, phone ? 1e4 : right, phone ? faint + (1 - faint) / 4 : faint);
     gl.drawArrays(gl.LINES, 0, h / FLOATS);
   }
 
@@ -378,6 +370,7 @@
     apply(rebuild) {
       if (rebuild) build();
       draw();
+      document.documentElement.style.setProperty('--behind-text', settings.behindText);
     },
   };
 

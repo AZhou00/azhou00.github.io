@@ -21,7 +21,8 @@ function markdown(source) {
     .trim()
     .split(/\n\s*\n/)
     .map(block => (block.startsWith('<h2>') ? block : `<p>${block}</p>`))
-    .join('');
+    .join('')
+    .replace(/^[\s\S]*?(?=<h2>|$)/, '<div class="quiet">$&</div>'); // the opening paragraphs, see style.css
 }
 
 function parseBib(source) {
