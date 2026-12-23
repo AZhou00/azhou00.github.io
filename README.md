@@ -12,4 +12,7 @@ Plain HTML, CSS and JavaScript, with no build step and no dependencies.
 | Background animation and its default settings | `js/background.js` |
 | Sliders behind the wrench in the footer | `js/tune.js` |
 
+After changing `style.css` or a script, raise the `?v=` number after its name in `index.html`, so that a browser
+does not mix its saved copy with the new page.
+
 Preview locally with `python -m http.server 8000`, then open `http://localhost:8000`.
