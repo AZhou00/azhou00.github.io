@@ -4,13 +4,13 @@
   const ink = window.ink;
   if (!ink) return;
 
-  const sliders = [ // setting, label, min, max, step; each default sits mid-slider
-    ['strokes', 'Number of strokes', 0.01, 0.45, 0.01],
-    ['trail', 'Trail length', 36, 160, 1],
-    ['jitter', 'Jitter', 0, 32, 0.5],
-    ['distance', 'Connection distance', 100, 3500, 50],
-    ['shadedOpacity', 'Line opacity', 0.01, 0.19, 0.01],
-    ['speed', 'Speed', 0, 12, 0.2],
+  const sliders = [ // setting, label, min, max, step; defaults sit mid-slider (jitter's is zero, its lowest)
+    ['strokes', 'Number of strokes', 0.01, 0.31, 0.01],
+    ['trail', 'Trail length', 20, 160, 1],
+    ['jitter', 'Jitter', 0, 16, 0.5],
+    ['distance', 'Connection distance', 100, 3800, 50],
+    ['shadedOpacity', 'Line opacity', 0.01, 0.31, 0.01],
+    ['speed', 'Speed', 0, 14, 0.2],
   ];
   const resized = ['strokes', 'trail']; // these need new buffers
   const defaults = { ...ink.settings };

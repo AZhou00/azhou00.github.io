@@ -1,4 +1,4 @@
-// Soft ink shading that follows the flow of Sprott case R (Phys. Rev. E 50, R647). Shaky trails are carried by the
+// Soft ink shading that follows the flow of Sprott case R (Phys. Rev. E 50, R647). Trails are carried by the
 // flow, re-seeded all over the page, Doppler-tinted towards blue-black or crimson-black along the line of sight,
 // and filled in with faint lines between nearby points, after the "shaded" brush of Mr. doob's Harmony.
 (() => {
@@ -13,13 +13,13 @@
 
   const settings = {
     brush: 'shaded',     // or 'ribbon', which is kept for later and has no control on the page
-    strokes: 0.23,       // multiple of one stroke per 1800 square pixels (kept within 180 to 900)
-    trail: 98,           // stored positions per stroke
-    jitter: 16,          // sideways shake
-    speed: 6,
+    strokes: 0.16,       // multiple of one stroke per 1800 square pixels (kept within 180 to 900)
+    trail: 90,           // stored positions per stroke
+    jitter: 0,           // sideways shake
+    speed: 7,
     // Shaded brush.
-    distance: 1800,      // join positions whose squared distance in pixels is below this
-    shadedOpacity: 0.1,
+    distance: 1950,      // join positions whose squared distance in pixels is below this
+    shadedOpacity: 0.16,
     join: true,          // also join neighbouring strokes
     // Ribbon brush.
     threads: 12,         // per stroke
