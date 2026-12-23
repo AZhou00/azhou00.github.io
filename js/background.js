@@ -1,227 +1,169 @@
-// --- CONFIGURATION ---
-const ENABLE_BACKGROUND = true;  // Set to false to disable the background animation
+// Sprott case R attractor (Phys. Rev. E 50, R647), Doppler-shifted along the line of sight.
+(() => {
+  const TRAIL = 22;          // stored positions per particle
+  const SAMPLE = 1 / 30;     // seconds between stored positions
+  const SPEED = 0.22;        // attractor time per second
+  const CENTER = [-0.5, 0.9, -0.4];
+  const DISTANCE = 15;
 
-const config = {
-    particleCount: 2000,
-    particleSize: 0.05,
-    bloomStrength: 1,
-    bloomThreshold: 0.1,
-    bloomRadius: 0.2,
-    trailLength: 0.8,          // 0.0 = no trails, 0.99 = infinite trails
-    simulationSpeed: 0.1,
-    zoom: 15,
-    noiseStrength: 0.1,        // Random perturbation strength
-    diffusion: 0.05,           // Random walk diffusion
-    resetProbability: 0.0005,   // Probability to reinitialize a particle per frame
-    velocityColorScale: 1,     // How much velocity affects color transition
-    colorMap: {
-        approaching: { r: 100, g: 150, b: 255 },  // Blue for moving toward observer
-        neutral: { r: 255, g: 255, b: 255 },      // White for no velocity
-        receding: { r: 255, g: 100, b: 100 }      // Red for moving away
+  const canvas = document.getElementById('background');
+  const gl = canvas.getContext('webgl2', { alpha: false, antialias: true });
+  if (!gl) return;
+
+  const count = Math.round(Math.min(1800, Math.max(700, innerWidth * innerHeight / 700)));
+  const data = new Float32Array(count * TRAIL * 6); // position, velocity
+
+  const vertex = `#version 300 es
+    in vec3 position, velocity;
+    uniform mat3 rotation;
+    uniform vec2 scale;
+    uniform float pointSize;
+    out vec4 color;
+    void main() {
+      float age = float(gl_VertexID % ${TRAIL}) / ${TRAIL - 1}.0;
+      vec3 p = rotation * (position - vec3(${CENTER}));
+      float depth = ${DISTANCE}.0 - p.z;
+      float los = clamp(-(rotation * velocity).z * 0.4, -1.0, 1.0);
+      vec3 shifted = los > 0.0 ? vec3(1.0, 0.36, 0.34) : vec3(0.36, 0.56, 1.0);
+      float fade = pow(1.0 - age, 1.6) * clamp(${DISTANCE}.0 / depth - 0.3, 0.0, 1.0);
+      // Particles lingering near the slow centre are dimmed so the text stays readable.
+      fade *= mix(0.2, 1.0, smoothstep(0.3, 3.0, length(velocity)));
+      color = vec4(mix(vec3(1.0), shifted, abs(los)), fade);
+      gl_Position = vec4(p.xy * scale, 0.0, depth);
+      gl_PointSize = pointSize * (1.0 - 0.7 * age) * min(${DISTANCE}.0 / depth, 2.5);
+    }`;
+
+  const fragment = `#version 300 es
+    precision mediump float;
+    in vec4 color;
+    uniform bool isPoint;
+    out vec4 result;
+    void main() {
+      float alpha = isPoint ? smoothstep(1.0, 0.1, length(gl_PointCoord - 0.5) * 2.0) : 0.6;
+      result = vec4(color.rgb, color.a * alpha * 0.8);
+    }`;
+
+  const program = gl.createProgram();
+  for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    gl.attachShader(program, shader);
+  }
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return console.error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);
+  const uniform = name => gl.getUniformLocation(program, name);
+  const [uRotation, uScale, uPointSize, uIsPoint] = ['rotation', 'scale', 'pointSize', 'isPoint'].map(uniform);
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, data.byteLength, gl.DYNAMIC_DRAW);
+  ['position', 'velocity'].forEach((name, i) => {
+    const location = gl.getAttribLocation(program, name);
+    gl.enableVertexAttribArray(location);
+    gl.vertexAttribPointer(location, 3, gl.FLOAT, false, 24, i * 12);
+  });
+
+  const segments = new Uint32Array(count * (TRAIL - 1) * 2);
+  for (let i = 0, k = 0; i < count; i++) {
+    for (let j = 0; j < TRAIL - 1; j++) {
+      segments[k++] = i * TRAIL + j;
+      segments[k++] = i * TRAIL + j + 1;
     }
-};
+  }
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, segments, gl.STATIC_DRAW);
 
-// Exit early if background is disabled
-if (!ENABLE_BACKGROUND) {
-    console.log("Background animation disabled");
-} else {
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+  gl.clearColor(5 / 255, 5 / 255, 5 / 255, 1);
 
-// --- HELPER FUNCTIONS ---
-function getCircleTexture() {
-    const size = 32;
-    const canvas = document.createElement('canvas');
-    canvas.width = size;
-    canvas.height = size;
-    const context = canvas.getContext('2d');
-    const center = size / 2;
-    const radius = size / 2;
-    context.beginPath();
-    context.arc(center, center, radius, 0, 2 * Math.PI);
-    context.fillStyle = '#ffffff';
-    context.fill();
-    return new THREE.CanvasTexture(canvas);
-}
+  const random = half => (Math.random() - 0.5) * 2 * half;
 
-// Linear interpolation between two colors
-function lerpColor(color1, color2, t) {
-    t = Math.max(0, Math.min(1, t)); // Clamp t between 0 and 1
-    return {
-        r: (color1.r + (color2.r - color1.r) * t) / 255,
-        g: (color1.g + (color2.g - color1.g) * t) / 255,
-        b: (color1.b + (color2.b - color1.b) * t) / 255
-    };
-}
+  function spawn(i) {
+    const start = [random(6), random(6), random(6)];
+    for (let j = 0; j < TRAIL; j++) data.set([...start, 0, 0, 0], (i * TRAIL + j) * 6);
+  }
 
-// --- SCENE SETUP ---
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false });
-
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(window.devicePixelRatio);
-document.getElementById('canvas-container').appendChild(renderer.domElement);
-
-camera.position.z = config.zoom;
-
-// --- PARTICLE SYSTEM ---
-const positions = new Float32Array(config.particleCount * 3);
-const velocities = new Float32Array(config.particleCount * 3);
-const colors = new Float32Array(config.particleCount * 3);
-const geometry = new THREE.BufferGeometry();
-
-// Initialize particles
-for (let i = 0; i < config.particleCount; i++) {
-    const i3 = i * 3;
-    positions[i3] = (Math.random() - 0.5) * 20;
-    positions[i3 + 1] = (Math.random() - 0.5) * 20;
-    positions[i3 + 2] = (Math.random() - 0.5) * 20;
-    velocities[i3] = 0;
-    velocities[i3 + 1] = 0;
-    velocities[i3 + 2] = 0;
-    colors[i3] = 1.0;
-    colors[i3 + 1] = 1.0;
-    colors[i3 + 2] = 1.0;
-}
-
-geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-
-const material = new THREE.PointsMaterial({
-    size: config.particleSize,
-    transparent: true,
-    opacity: 0.8,
-    map: getCircleTexture(),
-    blending: THREE.AdditiveBlending,
-    vertexColors: true
-});
-
-const particles = new THREE.Points(geometry, material);
-scene.add(particles);
-
-// --- POST PROCESSING ---
-const composer = new THREE.EffectComposer(renderer);
-composer.addPass(new THREE.RenderPass(scene, camera));
-
-const afterimagePass = new THREE.AfterimagePass();
-afterimagePass.uniforms["damp"].value = config.trailLength;
-composer.addPass(afterimagePass);
-
-const bloomPass = new THREE.UnrealBloomPass(
-    new THREE.Vector2(window.innerWidth, window.innerHeight),
-    config.bloomStrength,
-    config.bloomRadius,
-    config.bloomThreshold
-);
-composer.addPass(bloomPass);
-
-// --- ANIMATION ---
-const clock = new THREE.Clock();
-let mouseX = 0;
-let mouseY = 0;
-
-document.addEventListener('mousemove', (e) => {
-    mouseX = (e.clientX - window.innerWidth / 2) * 0.001;
-    mouseY = (e.clientY - window.innerHeight / 2) * 0.001;
-});
-
-function animate() {
-    requestAnimationFrame(animate);
-
-    const delta = clock.getDelta();
-    const dt = delta * config.simulationSpeed;
-    const positions = particles.geometry.attributes.position.array;
-    const colors = particles.geometry.attributes.color.array;
-
-    // Get camera direction in particle's local coordinate frame
-    // 1. Start with camera forward direction in camera space
-    const cameraDir = new THREE.Vector3(0, 0, -1);
-    // 2. Transform to world space
-    cameraDir.applyQuaternion(camera.quaternion);
-    // 3. Transform to particle local space (inverse of particle rotation)
-    const particleQuatInv = particles.quaternion.clone().invert();
-    cameraDir.applyQuaternion(particleQuatInv);
-
-    for (let i = 0; i < config.particleCount; i++) {
-        const i3 = i * 3;
-        let x = positions[i3];
-        let y = positions[i3 + 1];
-        let z = positions[i3 + 2];
-
-        // Randomly reinitialize particles
-        if (Math.random() < config.resetProbability) {
-            x = (Math.random() - 0.5) * 20;
-            y = (Math.random() - 0.5) * 20;
-            z = (Math.random() - 0.5) * 20;
-            velocities[i3] = velocities[i3 + 1] = velocities[i3 + 2] = 0;
-        } else {
-            // Sprott Case R equations with noise
-            const dx = (0.9 - y) + (Math.random() - 0.5) * config.noiseStrength;
-            const dy = (0.4 + z) + (Math.random() - 0.5) * config.noiseStrength;
-            const dz = (x * y - z) + (Math.random() - 0.5) * config.noiseStrength;
-
-            // Add diffusion
-            const diffX = (Math.random() - 0.5) * config.diffusion;
-            const diffY = (Math.random() - 0.5) * config.diffusion;
-            const diffZ = (Math.random() - 0.5) * config.diffusion;
-
-            // Store velocity
-            velocities[i3] = dx + diffX;
-            velocities[i3 + 1] = dy + diffY;
-            velocities[i3 + 2] = dz + diffZ;
-
-            // Update position
-            x += velocities[i3] * dt;
-            y += velocities[i3 + 1] * dt;
-            z += velocities[i3 + 2] * dt;
-        }
-
-        positions[i3] = x;
-        positions[i3 + 1] = y;
-        positions[i3 + 2] = z;
-
-        // Calculate line-of-sight velocity (dot product with camera direction)
-        const losVelocity = velocities[i3] * cameraDir.x + 
-                           velocities[i3 + 1] * cameraDir.y + 
-                           velocities[i3 + 2] * cameraDir.z;
-
-        // Map velocity to color (Doppler shift simulation)
-        const velocityFactor = losVelocity * config.velocityColorScale;
-        let rgb;
-        if (velocityFactor > 0) {
-            // Moving away: interpolate neutral -> red
-            rgb = lerpColor(config.colorMap.neutral, config.colorMap.receding, velocityFactor);
-        } else {
-            // Moving toward: interpolate blue -> neutral
-            rgb = lerpColor(config.colorMap.approaching, config.colorMap.neutral, 1 + velocityFactor);
-        }
-        
-        colors[i3] = rgb.r;
-        colors[i3 + 1] = rgb.g;
-        colors[i3 + 2] = rgb.b;
+  function step(dt, store) {
+    for (let i = 0; i < count; i++) {
+      const head = i * TRAIL * 6;
+      if (store) data.copyWithin(head + 6, head, head + (TRAIL - 1) * 6);
+      const x = data[head], y = data[head + 1], z = data[head + 2];
+      // About half of all starting points escape to infinity, so recycle them.
+      if (Math.abs(x) + Math.abs(y) + Math.abs(z) > 30 || Math.random() < 0.07 * dt / SPEED) {
+        spawn(i);
+        continue;
+      }
+      const vx = 0.9 - y, vy = 0.4 + z, vz = x * y - z;
+      data[head] = x + vx * dt;
+      data[head + 1] = y + vy * dt;
+      data[head + 2] = z + vz * dt;
+      data[head + 3] = vx;
+      data[head + 4] = vy;
+      data[head + 5] = vz;
     }
+  }
 
-    particles.geometry.attributes.position.needsUpdate = true;
-    particles.geometry.attributes.color.needsUpdate = true;
+  const pointer = { x: 0, y: 0 };
+  const tilt = { x: 0, y: 0 };
+  addEventListener('pointermove', event => {
+    pointer.x = event.clientX / innerWidth - 0.5;
+    pointer.y = event.clientY / innerHeight - 0.5;
+  }, { passive: true });
 
-    // Rotate system
-    particles.rotation.y += 0.002;
-    particles.rotation.z += 0.001;
+  function draw(time) {
+    tilt.x += (pointer.x - tilt.x) * 0.03;
+    tilt.y += (pointer.y - tilt.y) * 0.03;
+    const a = tilt.y * 0.8;
+    const b = tilt.x * 0.8 + 0.35 * Math.sin(time * 0.05) + scrollY * 0.00015;
+    const c = time * 0.025;
+    const [sa, ca, sb, cb, sc, cc] = [a, b, c].flatMap(t => [Math.sin(t), Math.cos(t)]);
+    gl.uniformMatrix3fv(uRotation, false, [ // column-major Rx(a) Ry(b) Rz(c)
+      cb * cc, ca * sc + sa * sb * cc, sa * sc - ca * sb * cc,
+      -cb * sc, ca * cc - sa * sb * sc, sa * cc + ca * sb * sc,
+      sb, -sa * cb, ca * cb,
+    ]);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, data);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform1i(uIsPoint, false);
+    gl.drawElements(gl.LINES, segments.length, gl.UNSIGNED_INT, 0);
+    gl.uniform1i(uIsPoint, true);
+    gl.drawArrays(gl.POINTS, 0, count * TRAIL);
+  }
 
-    // Mouse parallax
-    particles.rotation.x += (mouseY - particles.rotation.x) * 0.05;
-    particles.rotation.y += (mouseX - particles.rotation.y) * 0.05;
+  let time = 0;
 
-    composer.render();
-}
+  function resize() {
+    const ratio = Math.min(devicePixelRatio, 2);
+    canvas.width = canvas.clientWidth * ratio;
+    canvas.height = canvas.clientHeight * ratio;
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    const focal = 1.9;
+    const aspect = canvas.width / canvas.height;
+    gl.uniform2f(uScale, focal / Math.max(aspect, 0.7), focal * aspect / Math.max(aspect, 0.7));
+    gl.uniform1f(uPointSize, 3 * ratio);
+    draw(time);
+  }
 
-animate();
+  for (let i = 0; i < count; i++) spawn(i);
+  for (let i = 0; i < 400; i++) step(0.01, i % 3 === 0);
+  addEventListener('resize', resize);
+  resize();
 
-// --- RESIZE HANDLER ---
-window.addEventListener('resize', () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    composer.setSize(window.innerWidth, window.innerHeight);
-});
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-} // End of ENABLE_BACKGROUND check
+  let last = performance.now();
+  let pending = 0;
+  requestAnimationFrame(function frame(now) {
+    const elapsed = Math.min((now - last) / 1000, 0.05);
+    last = now;
+    time += elapsed;
+    pending += elapsed;
+    const store = pending >= SAMPLE;
+    if (store) pending %= SAMPLE;
+    step(elapsed * SPEED, store);
+    draw(time);
+    requestAnimationFrame(frame);
+  });
+})();

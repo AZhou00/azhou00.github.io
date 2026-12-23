@@ -1,7 +1,14 @@
-# Alan Junzhe Zhou - Personal Website
+# Alan Junzhe Zhou - personal website
 
-### Local Development
-```bash
-python -m http.server 8000
-```
-Then visit `http://localhost:8000`
+Plain HTML, CSS and JavaScript, with no build step and no dependencies.
+
+| To change | Edit |
+| --- | --- |
+| Name, titles, links | `index.html` |
+| Bio | `input/intro.md` (paragraphs, `##` headings, links, raw HTML) |
+| Publications | `input/papers.bib` (`preview` names a file in `input_image/`) |
+| CV | `input_pdf/AlanZhouCV.pdf` |
+| Look | `style.css` |
+| Background animation | `js/background.js` |
+
+Preview locally with `python -m http.server 8000`, then open `http://localhost:8000`.
