@@ -1,35 +1,29 @@
-// Shaky, furry ink strokes following the flow of Sprott case R (Phys. Rev. E 50, R647). They are re-seeded all
-// over the page and Doppler-tinted towards blue-black or crimson-black along the line of sight.
+// Soft ink shading that follows the flow of Sprott case R (Phys. Rev. E 50, R647). Shaky trails are carried by the
+// flow, re-seeded all over the page, Doppler-tinted towards blue-black or crimson-black along the line of sight,
+// and filled in with faint lines between nearby points, after the "shaded" brush of Mr. doob's Harmony.
 (() => {
   const SAMPLE = 1 / 15;     // seconds between stored positions
   const SPEED = 0.13;        // attractor time per second
   const CENTER = [-0.5, 0.9, -0.4];
   const DISTANCE = 15;
-  const STEPS = [2, 4, 7, 3, 10, 5, 13, 6, 16, 8]; // each hair reaches towards the position this many steps newer
-  const FLOATS = 7;          // x, y, across, along, alpha, tint, seed
-  const LINES = 200000;      // room for the lines of the nearby, shaded and ribbon brushes in one frame
-  const WINDOW = 24;         // a joining brush looks this many positions along its own trail
+  const WINDOW = 24;         // positions joined along a stroke's own trail
   const JOINED = 8000;       // about this many positions take part in joining neighbouring strokes
+  const LINES = 200000;      // most lines in one frame
+  const FLOATS = 4;          // x, y, alpha, tint
 
   const settings = {
-    brush: 'fur', // or 'nearby', 'shaded' or 'ribbon'
-    strokes: 0.3,  // multiple of one stroke per 1800 square pixels (kept within 180 to 900)
-    trail: 80,     // stored positions per stroke
-    width: 0.25,
-    jitter: 8,     // sideways shake
-    branch: 3.7,   // hair length
-    hairs: 6,      // hairs per position, up to STEPS.length
-    darkness: 0.2,
-    speed: 3,
-    // The nearby and shaded brushes.
-    distance: 1000, // join positions whose squared distance in pixels is below this
-    inset: 0.2,     // share of each join left undrawn at both ends
-    opacity: 0.3,
+    brush: 'shaded',     // or 'ribbon', which is kept for later and has no control on the page
+    strokes: 0.23,       // multiple of one stroke per 1800 square pixels (kept within 180 to 900)
+    trail: 98,           // stored positions per stroke
+    jitter: 16,          // sideways shake
+    speed: 6,
+    // Shaded brush.
+    distance: 1800,      // join positions whose squared distance in pixels is below this
     shadedOpacity: 0.1,
-    join: false,    // also join neighbouring strokes
-    // The ribbon brush.
-    threads: 12,    // per stroke
-    spread: 0.2,    // how differently the threads are damped
+    join: true,          // also join neighbouring strokes
+    // Ribbon brush.
+    threads: 12,         // per stroke
+    spread: 0.2,         // how differently the threads are damped
     ribbonOpacity: 0.12,
   };
 
@@ -38,41 +32,21 @@
   if (!gl) return;
 
   const vertex = `#version 300 es
-    in vec2 point, shape;
-    in vec3 paint;
+    in vec2 point, paint; // paint is alpha, tint
     uniform vec2 view;
-    out vec2 coord;
-    out vec3 ink;
+    out vec2 ink;
     void main() {
-      coord = shape;
       ink = paint;
       gl_Position = vec4(point / view * 2.0 - 1.0, 0.0, 1.0);
     }`;
 
   const fragment = `#version 300 es
     precision highp float;
-    in vec2 coord;
-    in vec3 ink; // alpha, tint, seed
-    uniform bool isHair;
+    in vec2 ink;
     out vec4 result;
-    float hash(float n) { return fract(sin(n) * 43758.5453); }
-    float noise(float x) {
-      float f = fract(x);
-      return mix(hash(floor(x)), hash(floor(x) + 1.0), f * f * (3.0 - 2.0 * f));
-    }
     void main() {
       vec3 dye = ink.y > 0.0 ? vec3(0.40, 0.07, 0.13) : vec3(0.07, 0.16, 0.34);
-      vec3 color = mix(vec3(0.11, 0.09, 0.08), dye, abs(ink.y));
-      if (isHair) {
-        result = vec4(color, ink.x); // hairs build up where they cross
-        return;
-      }
-      // Bristles separate and run dry towards the tail.
-      float bristle = noise(coord.x * 3.5 + ink.z);
-      float mask = smoothstep(1.0, 0.5, abs(coord.x)) * smoothstep(-0.15, 0.15, bristle + 0.35 - 0.7 * coord.y)
-        * (1.0 - 0.6 * coord.y);
-      vec3 paper = vec3(236.0, 227.0, 207.0) / 255.0; // --bg in style.css
-      result = vec4(mix(paper, color, ink.x * mask), 1.0);
+      result = vec4(mix(vec3(0.11, 0.09, 0.08), dye, abs(ink.y)), ink.x);
     }`;
 
   const program = gl.createProgram();
@@ -85,15 +59,16 @@
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return console.error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
-  const [uView, uIsHair] = ['view', 'isHair'].map(name => gl.getUniformLocation(program, name));
+  const uView = gl.getUniformLocation(program, 'view');
 
+  const vertices = new Float32Array(LINES * 2 * FLOATS);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  [['point', 2, 0], ['shape', 2, 2], ['paint', 3, 4]].forEach(([name, size, offset]) => {
+  gl.bufferData(gl.ARRAY_BUFFER, vertices.byteLength, gl.DYNAMIC_DRAW);
+  ['point', 'paint'].forEach((name, i) => {
     const location = gl.getAttribLocation(program, name);
     gl.enableVertexAttribArray(location);
-    gl.vertexAttribPointer(location, size, gl.FLOAT, false, FLOATS * 4, offset * 4);
+    gl.vertexAttribPointer(location, 2, gl.FLOAT, false, FLOATS * 4, i * 2 * 4);
   });
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
 
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
@@ -111,16 +86,15 @@
   let time = 0;
   let pending = 0;
   let samples = 0;         // positions stored so far
+  let h = 0;               // next free float in the vertex array
 
   // Sized by build() from the settings.
-  let count, trail, hairs, strokes, trails, firstHair, vertices, screen, run;
-  let wobble; // sideways shake, brush pressure and a random x, y offset, per position
-  let px, py; // where each position was last drawn
-  let h;      // next free float for lines in the vertex array
+  let count, trail, strokes, trails, screen;
+  let shakes;              // sideways shake of each position
+  let px, py;              // where each position was last drawn
   let fibres, threads, history; // ribbon brush: threads per stroke, their motion and past positions
-  let owed = 0;       // spring steps due, at 60 a second
-  let written = 0;    // the last sample put into the history
-  let stale = true;   // the threads need gathering back onto their strokes
+  let owed = 0;            // ribbon spring steps due, at 60 a second
+  let written = 0;         // the last sample put into the ribbon history
 
   function orient() {
     tilt.x += (pointer.x - tilt.x) * 0.03;
@@ -144,18 +118,14 @@
     const spread = (DISTANCE - z) / DISTANCE / unit;
     const x = random(0.55 * width) * spread, y = random(0.55 * height) * spread;
     const start = CENTER.map((center, k) => center + m[3 * k] * x + m[3 * k + 1] * y + m[3 * k + 2] * z);
-    for (let j = 0; j < trail; j++) {
-      trails.set(start, (i * trail + j) * 3);
-      wobble.set([0, 1, 0, 0], (i * trail + j) * 4);
-    }
+    for (let j = 0; j < trail; j++) trails.set(start, (i * trail + j) * 3);
+    shakes.fill(0, i * trail, (i + 1) * trail);
     Object.assign(strokes[i], {
       age: 0,
-      filled: 1, // positions that differ; the rest still sit at the start
-      fresh: true, // its threads still need gathering
+      filled: 1,   // positions that differ; the rest still sit at the start
+      fresh: true, // its ribbon threads still need gathering
       // Short, so strokes never pile up where the flow converges, but long enough for a long trail to unroll.
       life: 5 + 5 * Math.random() + Math.max(trail * SAMPLE - 6, 0),
-      size: 1.6 + 2.2 * Math.random() ** 2, // pixels
-      seed: 100 * Math.random(),
     });
   }
 
@@ -172,13 +142,8 @@
       if (store) {
         stroke.filled = Math.min(stroke.filled + 1, trail);
         trails.copyWithin(head + 3, head, head + (trail - 1) * 3);
-        const w = i * trail * 4;
-        wobble.copyWithin(w + 4, w, w + (trail - 1) * 4);
-        // A smoothed random walk: an unsteady hand that shakes sideways and presses unevenly.
-        wobble[w] = 0.82 * wobble[w] + random(0.9);
-        wobble[w + 1] = 0.6 * wobble[w + 1] + 0.4 * (1 + random(0.9));
-        wobble[w + 2] = random(1);
-        wobble[w + 3] = random(1);
+        shakes.copyWithin(i * trail + 1, i * trail, (i + 1) * trail - 1);
+        shakes[i * trail] = 0.82 * shakes[i * trail] + random(0.9); // a smoothed random walk: an unsteady hand
       }
       const x = trails[head], y = trails[head + 1], z = trails[head + 2];
       stroke.age += seconds;
@@ -198,27 +163,62 @@
 
   const smooth = (from, to, value) => Math.min(Math.max((value - from) / (to - from), 0), 1);
 
-  function put(x, y, along, alpha, tint, seed) {
-    vertices[h++] = x;
-    vertices[h++] = y;
-    vertices[h++] = 0;
-    vertices[h++] = along;
-    vertices[h++] = alpha;
-    vertices[h++] = tint;
-    vertices[h++] = seed;
+  // Project a stroke onto the page, shake it sideways, and set its colour and strength.
+  function place(stroke, i) {
+    let headDepth = DISTANCE;
+    for (let j = 0; j < trail; j++) {
+      const k = (i * trail + j) * 3;
+      const x = trails[k] - CENTER[0], y = trails[k + 1] - CENTER[1], z = trails[k + 2] - CENTER[2];
+      const depth = Math.max(DISTANCE - (m[2] * x + m[5] * y + m[8] * z), 4);
+      const scale = unit * DISTANCE / depth;
+      screen[j * 2] = width / 2 + scale * (m[0] * x + m[3] * y + m[6] * z);
+      screen[j * 2 + 1] = height / 2 + scale * (m[1] * x + m[4] * y + m[7] * z);
+      if (j === 0) headDepth = depth;
+    }
+    // Slide the oldest point along so that the tail shortens smoothly.
+    const tail = (trail - 1) * 2, slide = pending / SAMPLE;
+    screen[tail] += (screen[tail - 2] - screen[tail]) * slide;
+    screen[tail + 1] += (screen[tail - 1] - screen[tail + 1]) * slide;
+    if (Math.abs(screen[0] / width - 0.5) > 0.65 || Math.abs(screen[1] / height - 0.5) > 0.65) {
+      stroke.age = stroke.life; // drifted off the page
+    }
+
+    for (let j = 0; j < trail; j++) {
+      const before = Math.max(j - 1, 0), after = Math.min(j + 1, trail - 1);
+      const dx = screen[before * 2] - screen[after * 2];
+      const dy = screen[before * 2 + 1] - screen[after * 2 + 1];
+      const shake = settings.jitter * shakes[i * trail + j] / (Math.hypot(dx, dy) || 1);
+      px[i * trail + j] = screen[j * 2] - shake * dy;
+      py[i * trail + j] = screen[j * 2 + 1] + shake * dx;
+    }
+
+    const [vx, vy, vz] = stroke.velocity;
+    const speed = Math.hypot(vx, vy, vz) || 1;
+    const opacity = settings.brush === 'ribbon' ? settings.ribbonOpacity : settings.shadedOpacity;
+    stroke.tint = Math.min(Math.max(-(m[2] * vx + m[5] * vy + m[8] * vz) / speed * 1.3, -1), 1);
+    stroke.ink = opacity * smooth(0, 1.2, stroke.age) * smooth(0, 1.5, stroke.life - stroke.age)
+      * smooth(0.5, 1, DISTANCE / headDepth);
   }
 
-  // Join two positions that are close. The "nearby" brush leaves a gap at both ends. The "shaded" brush, after
-  // Mr. doob's Harmony, draws the whole line, darker the closer the two are.
+  function line(x1, y1, alpha1, x2, y2, alpha2, tint) {
+    if (h >= vertices.length) return;
+    vertices[h++] = x1;
+    vertices[h++] = y1;
+    vertices[h++] = alpha1;
+    vertices[h++] = tint;
+    vertices[h++] = x2;
+    vertices[h++] = y2;
+    vertices[h++] = alpha2;
+    vertices[h++] = tint;
+  }
+
+  // The shaded brush: join two positions that are close, darker the closer they are.
   function link(a, b, alpha, tint) {
     const dx = px[b] - px[a], dy = py[b] - py[a];
     const d = dx * dx + dy * dy;
-    if (d >= settings.distance || h >= vertices.length) return;
-    const shaded = settings.brush === 'shaded';
-    if (shaded) alpha *= 1 - d / settings.distance;
-    const k = shaded ? 0 : settings.inset;
-    put(px[a] + k * dx, py[a] + k * dy, 0, alpha, tint, 0);
-    put(px[b] - k * dx, py[b] - k * dy, 0, alpha, tint, 0);
+    if (d >= settings.distance) return;
+    const faded = alpha * (1 - d / settings.distance);
+    line(px[a], py[a], faded, px[b], py[b], faded, tint);
   }
 
   function joinOwnTrail(i) {
@@ -257,8 +257,8 @@
     });
   }
 
-  // The "ribbon" brush, after Mr. doob's Harmony: threads chase each stroke's moving point like springs, each
-  // damped a little differently, so they fan out on turns and gather on straight runs.
+  // The ribbon brush, after Harmony's: threads chase each stroke's moving point like springs, each damped a
+  // little differently, so they fan out on turns and gather on straight runs.
   function ribbon() {
     const steps = Math.min(Math.floor(owed), 4);
     owed %= 1;
@@ -269,7 +269,7 @@
       const tx = px[i * trail], ty = py[i * trail];
       for (let n = 0; n < fibres; n++) {
         const t = (i * fibres + n) * 5, own = (i * fibres + n) * trail * 2;
-        if (stale || stroke.fresh) {
+        if (stroke.fresh) {
           threads.set([tx, ty, 0, 0, Math.random() - 0.5], t);
           for (let k = 0; k < trail * 2; k += 2) {
             history[own + k] = tx;
@@ -296,8 +296,7 @@
         for (let k = samples % skip; k < trail; k += skip) { // k samples ago
           const at = own + ((slot - k + trail) % trail) * 2;
           const alpha = stroke.ink * (1 - 0.6 * k / trail);
-          put(fromX, fromY, 0, fromAlpha, stroke.tint, 0);
-          put(history[at], history[at + 1], 0, alpha, stroke.tint, 0);
+          line(fromX, fromY, fromAlpha, history[at], history[at + 1], alpha, stroke.tint);
           fromX = history[at];
           fromY = history[at + 1];
           fromAlpha = alpha;
@@ -305,132 +304,37 @@
       }
       stroke.fresh = false;
     });
-    stale = false;
   }
 
   function draw() {
-    const { brush } = settings;
-    const fur = brush === 'fur', shaded = brush === 'shaded', joins = shaded || brush === 'nearby';
-    const inked = fur || brush === 'nearby'; // whether the stroke itself is drawn
-    let v = 0; // next trail vertex
-    h = firstHair * FLOATS;
+    const ribbons = settings.brush === 'ribbon';
+    h = 0;
     strokes.forEach((stroke, i) => {
-      let headDepth = DISTANCE;
-      for (let j = 0; j < trail; j++) {
-        const k = (i * trail + j) * 3;
-        const x = trails[k] - CENTER[0], y = trails[k + 1] - CENTER[1], z = trails[k + 2] - CENTER[2];
-        const depth = Math.max(DISTANCE - (m[2] * x + m[5] * y + m[8] * z), 4);
-        const scale = unit * DISTANCE / depth;
-        screen[j * 2] = width / 2 + scale * (m[0] * x + m[3] * y + m[6] * z);
-        screen[j * 2 + 1] = height / 2 + scale * (m[1] * x + m[4] * y + m[7] * z);
-        if (j === 0) headDepth = depth;
-      }
-      // Slide the oldest point along so that the tail shortens smoothly.
-      const tail = (trail - 1) * 2, slide = pending / SAMPLE;
-      screen[tail] += (screen[tail - 2] - screen[tail]) * slide;
-      screen[tail + 1] += (screen[tail - 1] - screen[tail + 1]) * slide;
-      for (let j = 1; j < trail; j++) {
-        run[j] = run[j - 1] + Math.hypot(screen[j * 2] - screen[j * 2 - 2], screen[j * 2 + 1] - screen[j * 2 - 1]);
-      }
-      if (Math.abs(screen[0] / width - 0.5) > 0.65 || Math.abs(screen[1] / height - 0.5) > 0.65) {
-        stroke.age = stroke.life; // drifted off the page
-      }
-
-      const [vx, vy, vz] = stroke.velocity;
-      const speed = Math.hypot(vx, vy, vz) || 1;
-      const tint = Math.min(Math.max(-(m[2] * vx + m[5] * vy + m[8] * vz) / speed * 1.3, -1), 1);
-      const presence = smooth(0, 1.2, stroke.age) * smooth(0, 1.5, stroke.life - stroke.age)
-        * smooth(0.5, 1, DISTANCE / headDepth);
-      const alpha = Math.min(0.42 * settings.darkness * presence, 1);
-      stroke.tint = tint;
-      const opacity = shaded ? settings.shadedOpacity : joins ? settings.opacity : settings.ribbonOpacity;
-      stroke.ink = opacity * presence; // for the line brushes
-      const reach = 5 * stroke.size * settings.branch;
-
-      for (let j = 0; j < trail; j++) {
-        const before = Math.max(j - 1, 0), after = Math.min(j + 1, trail - 1);
-        const dx = screen[before * 2] - screen[after * 2];
-        const dy = screen[before * 2 + 1] - screen[after * 2 + 1];
-        const length = Math.hypot(dx, dy) || 1;
-        const along = run[trail - 1] ? run[j] / run[trail - 1] : 0;
-        const w = (i * trail + j) * 4;
-        // Pointed at both ends.
-        const half = 0.55 * settings.width * stroke.size * wobble[w + 1] * Math.max(1 - along, 0) ** 0.6
-          * Math.min(0.1 + 8 * along, 1);
-        const shake = settings.jitter * wobble[w];
-        const x = screen[j * 2] - shake * dy / length;
-        const y = screen[j * 2 + 1] + shake * dx / length;
-        px[i * trail + j] = x;
-        py[i * trail + j] = y;
-        for (let side = -1; side <= 1; side += 2) {
-          vertices[v++] = x - side * half * dy / length;
-          vertices[v++] = y + side * half * dx / length;
-          vertices[v++] = side;
-          vertices[v++] = along;
-          vertices[v++] = alpha;
-          vertices[v++] = tint;
-          vertices[v++] = stroke.seed;
-        }
-        // Fur, after the neighbour-point brush of Mr. doob's Harmony: reach towards a nearby newer point,
-        // loosely, and draw the hair the opposite way.
-        for (let s = 0; fur && s < hairs; s++) {
-          const n = j - STEPS[s];
-          if (n < 0) continue;
-          const q = (i * trail + n) * 4;
-          const hx = 0.5 * (screen[n * 2] - screen[j * 2]) + reach * wobble[q + 2];
-          const hy = 0.5 * (screen[n * 2 + 1] - screen[j * 2 + 1]) + reach * wobble[q + 3];
-          // Where positions bunch up the hairs would pile into a blot, so they fade out there.
-          const fade = alpha * (1 - 0.5 * along) * smooth(0.5, 3, run[j] - run[j - 1]);
-          put(x + 0.1 * hx, y + 0.1 * hy, along, fade, tint, stroke.seed);
-          put(x - 0.9 * hx, y - 0.9 * hy, along, 0, tint, stroke.seed);
-        }
-      }
-      if (joins) joinOwnTrail(i);
+      place(stroke, i);
+      if (!ribbons) joinOwnTrail(i);
     });
-    if (joins && settings.join) joinNeighbours();
-    if (brush === 'ribbon') ribbon();
-    else stale = true;
+    if (ribbons) ribbon();
+    else if (settings.join) joinNeighbours();
 
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    if (!h) return;
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertices, 0, h);
     gl.uniform2f(uView, width, height);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.blendEquation(gl.FUNC_ADD);
-    gl.uniform1i(uIsHair, true);
-    gl.drawArrays(gl.LINES, firstHair, h / FLOATS - firstHair);
-    // Keep the darker colour where ink overlaps, so strokes join without a blot.
-    gl.blendEquation(gl.MIN);
-    gl.uniform1i(uIsHair, false);
-    if (inked) gl.drawElements(gl.TRIANGLES, count * (trail - 1) * 6, gl.UNSIGNED_INT, 0);
+    gl.drawArrays(gl.LINES, 0, h / FLOATS);
   }
 
   function build() {
     count = Math.round(Math.min(900, Math.max(180, innerWidth * innerHeight / 1800)) * settings.strokes);
     trail = settings.trail;
-    hairs = settings.hairs;
     strokes = Array.from({ length: count }, () => ({ velocity: [0, 0, 0] }));
     trails = new Float32Array(count * trail * 3);
-    wobble = new Float32Array(count * trail * 4);
+    shakes = new Float32Array(count * trail);
     screen = new Float32Array(trail * 2);
-    run = new Float32Array(trail); // distance along the stroke from its head
     px = new Float32Array(count * trail);
     py = new Float32Array(count * trail);
     fibres = settings.threads;
     threads = new Float32Array(count * fibres * 5);
     history = new Float32Array(count * fibres * trail * 2);
-    stale = true;
-    // Two vertices per stored position for the trails, then two per line of either brush.
-    firstHair = count * trail * 2;
-    vertices = new Float32Array((firstHair + Math.max(count * trail * hairs, LINES) * 2) * FLOATS);
-    gl.bufferData(gl.ARRAY_BUFFER, vertices.byteLength, gl.DYNAMIC_DRAW);
-
-    const indices = new Uint32Array(count * (trail - 1) * 6);
-    for (let i = 0, k = 0; i < count; i++) {
-      for (let j = 0; j < trail - 1; j++, k += 6) {
-        const v = (i * trail + j) * 2;
-        indices.set([v, v + 1, v + 2, v + 1, v + 3, v + 2], k);
-      }
-    }
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
 
     strokes.forEach((stroke, i) => {
       spawn(i);
