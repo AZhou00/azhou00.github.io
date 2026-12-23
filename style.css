@@ -1,4 +1,8 @@
+@font-face { font-family: 'EB Garamond'; src: url(fonts/EBGaramond-Regular.woff) format('woff'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'EB Garamond'; src: url(fonts/EBGaramond-SemiBold.woff) format('woff'); font-weight: 700; font-display: swap; }
+
 :root {
+  font-size: 112.5%; /* Garamond runs small */
   --bg: #ece3cf;
   --text: #2e281f;
   --heading: #17130d;
@@ -12,7 +16,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 1.25rem/1.8 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  font: 1.25rem/1.7 'EB Garamond', Garamond, Georgia, serif;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   overflow-wrap: break-word;
@@ -26,9 +30,6 @@ body {
   height: 100vh;
   height: 100lvh;
   z-index: -1;
-  --dim: rgba(0, 0, 0, 0.36);
-  -webkit-mask-image: linear-gradient(90deg, #000 calc(50% - 560px), var(--dim) calc(50% - 400px), var(--dim) calc(50% + 400px), #000 calc(50% + 560px));
-  mask-image: linear-gradient(90deg, #000 calc(50% - 560px), var(--dim) calc(50% - 400px), var(--dim) calc(50% + 400px), #000 calc(50% + 560px));
 }
 
 a { color: var(--link); text-decoration: none; transition: color 0.2s; }
@@ -119,7 +120,7 @@ header { margin-bottom: 2rem; }
 
 @media (max-width: 600px) {
   body { font-size: 1.1rem; }
-  nav { gap: 1rem; }
+  nav { gap: 0.8rem; }
   nav a { gap: 0.3rem; font-size: 0.9rem; }
   main { padding: 4rem 0.5rem 1.5rem; }
   section, footer { padding: 0 0.9rem; }
