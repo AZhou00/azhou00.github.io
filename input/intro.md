@@ -7,7 +7,7 @@ trajectory of our universe using large observational data sets. I like forward
 probabilistic modeling, differentiable algorithms, and finding patterns across
 low SNR data ♭
 
-<img class="photo left" src="input_image/race.jpg" alt="Alan biting a race medal" width="1086" height="724">While at [UChicago](https://www.uchicago.edu), I was part of the [Kavli
+<img class="photo left" src="input_image/race.jpg" alt="Alan biting a race medal" width="830" height="724">While at [UChicago](https://www.uchicago.edu), I was part of the [Kavli
 Institute for Cosmological Physics](https://kavlicosmo.uchicago.edu/) and the
 [SkAI Institute](https://skai-institute.org/) for artificial intelligence
 research. My first two years of Ph.D. were at [CMU](https://www.cmu.edu/physics/),
