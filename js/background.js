@@ -1,7 +1,7 @@
-// Ink brush strokes following the flow of Sprott case R (Phys. Rev. E 50, R647), re-seeded all over
-// the page and Doppler-tinted towards blue-black or crimson-black along the line of sight.
+// Ink dots with shaky brush trails, following the flow of Sprott case R (Phys. Rev. E 50, R647). They are
+// re-seeded all over the page and Doppler-tinted towards blue-black or crimson-black along the line of sight.
 (() => {
-  const TRAIL = 22;          // stored positions per stroke
+  const TRAIL = 40;          // stored positions per stroke
   const SAMPLE = 1 / 15;     // seconds between stored positions
   const SPEED = 0.13;        // attractor time per second
   const CENTER = [-0.5, 0.9, -0.4];
@@ -12,27 +12,33 @@
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: true });
   if (!gl) return;
 
-  const count = Math.round(Math.min(900, Math.max(240, innerWidth * innerHeight / 1800)));
+  const count = Math.round(Math.min(900, Math.max(180, innerWidth * innerHeight / 1800)));
   const trails = new Float32Array(count * TRAIL * 3);
   const strokes = Array.from({ length: count }, () => ({ velocity: [0, 0, 0] }));
-  const vertices = new Float32Array(count * TRAIL * 2 * FLOATS); // two per stored position
+  const wobble = new Float32Array(count * TRAIL * 2); // sideways shake in pixels and brush pressure, per position
+  // Two vertices per stored position for the trails, then one per stroke for its dot.
+  const firstDot = count * TRAIL * 2;
+  const vertices = new Float32Array((firstDot + count) * FLOATS);
 
   const vertex = `#version 300 es
     in vec2 point, shape;
     in vec3 paint;
     uniform vec2 view;
+    uniform float ratio;
     out vec2 coord;
     out vec3 ink;
     void main() {
       coord = shape;
       ink = paint;
       gl_Position = vec4(point / view * 2.0 - 1.0, 0.0, 1.0);
+      gl_PointSize = shape.x * ratio; // used by dots only
     }`;
 
   const fragment = `#version 300 es
     precision highp float;
     in vec2 coord;
     in vec3 ink; // alpha, tint, seed
+    uniform bool isDot;
     out vec4 result;
     float hash(float n) { return fract(sin(n) * 43758.5453); }
     float noise(float x) {
@@ -40,11 +46,19 @@
       return mix(hash(floor(x)), hash(floor(x) + 1.0), f * f * (3.0 - 2.0 * f));
     }
     void main() {
-      // Bristles separate and run dry towards the tail.
-      float bristle = noise(coord.x * 3.5 + ink.z);
-      float mask = smoothstep(1.0, 0.5, abs(coord.x)) * smoothstep(-0.15, 0.15, bristle + 0.3 - 0.8 * coord.y);
+      float mask;
+      if (isDot) {
+        mask = smoothstep(1.0, 0.7, length(gl_PointCoord * 2.0 - 1.0));
+      } else {
+        // Bristles separate and run dry towards the tail.
+        float bristle = noise(coord.x * 3.5 + ink.z);
+        mask = smoothstep(1.0, 0.5, abs(coord.x)) * smoothstep(-0.15, 0.15, bristle + 0.35 - 0.7 * coord.y)
+          * (1.0 - 0.6 * coord.y);
+      }
       vec3 dye = ink.y > 0.0 ? vec3(0.40, 0.07, 0.13) : vec3(0.07, 0.16, 0.34);
-      result = vec4(mix(vec3(0.11, 0.09, 0.08), dye, abs(ink.y)), ink.x * mask);
+      vec3 color = mix(vec3(0.11, 0.09, 0.08), dye, abs(ink.y));
+      vec3 paper = vec3(236.0, 227.0, 207.0) / 255.0; // --bg in style.css
+      result = vec4(mix(paper, color, ink.x * mask), 1.0);
     }`;
 
   const program = gl.createProgram();
@@ -57,7 +71,7 @@
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return console.error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
-  const uView = gl.getUniformLocation(program, 'view');
+  const [uView, uRatio, uIsDot] = ['view', 'ratio', 'isDot'].map(name => gl.getUniformLocation(program, name));
 
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, vertices.byteLength, gl.DYNAMIC_DRAW);
@@ -77,8 +91,9 @@
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
 
+  // Keep the darker colour where ink overlaps, so a dot and its trail join without a blot.
   gl.enable(gl.BLEND);
-  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.blendEquation(gl.MIN);
   gl.clearColor(236 / 255, 227 / 255, 207 / 255, 1); // paper is --bg in style.css
 
   const pointer = { x: 0, y: 0 };
@@ -115,11 +130,14 @@
     const spread = (DISTANCE - z) / DISTANCE / unit;
     const x = random(0.55 * width) * spread, y = random(0.55 * height) * spread;
     const start = CENTER.map((center, k) => center + m[3 * k] * x + m[3 * k + 1] * y + m[3 * k + 2] * z);
-    for (let j = 0; j < TRAIL; j++) trails.set(start, (i * TRAIL + j) * 3);
+    for (let j = 0; j < TRAIL; j++) {
+      trails.set(start, (i * TRAIL + j) * 3);
+      wobble.set([0, 1], (i * TRAIL + j) * 2);
+    }
     Object.assign(strokes[i], {
       age: 0,
-      life: 4 + 5 * Math.random(), // short, so strokes never pile up where the flow converges
-      size: 1.8 + 3 * Math.random() ** 2, // half width in pixels
+      life: 5 + 5 * Math.random(), // short, so strokes never pile up where the flow converges
+      size: 1.6 + 2.2 * Math.random() ** 2, // half width in pixels
       seed: 100 * Math.random(),
     });
   }
@@ -130,7 +148,14 @@
     if (store) pending %= SAMPLE;
     strokes.forEach((stroke, i) => {
       const head = i * TRAIL * 3;
-      if (store) trails.copyWithin(head + 3, head, head + (TRAIL - 1) * 3);
+      if (store) {
+        trails.copyWithin(head + 3, head, head + (TRAIL - 1) * 3);
+        const w = i * TRAIL * 2;
+        wobble.copyWithin(w + 2, w, w + (TRAIL - 1) * 2);
+        // A smoothed random walk: an unsteady hand that shakes sideways and presses unevenly.
+        wobble[w] = 0.82 * wobble[w] + random(0.9);
+        wobble[w + 1] = 0.6 * wobble[w + 1] + 0.4 * (1 + random(0.9));
+      }
       const x = trails[head], y = trails[head + 1], z = trails[head + 2];
       stroke.age += seconds;
       if (stroke.age > stroke.life) return spawn(i);
@@ -140,7 +165,7 @@
       v[2] = x * y - z;
       // Keep the flow's direction but even out its speed, so no region looks busier than another.
       const speed = Math.hypot(...v) || 1;
-      const dt = seconds * SPEED * Math.min(Math.max(speed, 1.2), 4) / speed;
+      const dt = seconds * SPEED * Math.min(Math.max(speed, 1.8), 4) / speed;
       trails[head] = x + v[0] * dt;
       trails[head + 1] = y + v[1] * dt;
       trails[head + 2] = z + v[2] * dt;
@@ -178,7 +203,7 @@
       const [vx, vy, vz] = stroke.velocity;
       const speed = Math.hypot(vx, vy, vz) || 1;
       const tint = Math.min(Math.max(-(m[2] * vx + m[5] * vy + m[8] * vz) / speed * 1.3, -1), 1);
-      const alpha = 0.32 * smooth(0, 1.2, stroke.age) * smooth(0, 1.5, stroke.life - stroke.age)
+      const alpha = 0.4 * smooth(0, 1.2, stroke.age) * smooth(0, 1.5, stroke.life - stroke.age)
         * smooth(0.5, 1, DISTANCE / headDepth);
 
       for (let j = 0; j < TRAIL; j++) {
@@ -187,10 +212,16 @@
         const dy = screen[before * 2 + 1] - screen[after * 2 + 1];
         const length = Math.hypot(dx, dy) || 1;
         const along = run[TRAIL - 1] ? run[j] / run[TRAIL - 1] : 0;
-        const half = stroke.size * Math.sin(Math.PI * along ** 0.7) ** 0.8; // tapered at both ends
+        const w = (i * TRAIL + j) * 2;
+        const half = stroke.size * wobble[w + 1] * Math.max(1 - along, 0) ** 0.6;
+        const x = screen[j * 2] - wobble[w] * dy / length;
+        const y = screen[j * 2 + 1] + wobble[w] * dx / length;
+        if (j === 0) {
+          vertices.set([x, y, 2.5 * stroke.size, 0, alpha, tint, stroke.seed], (firstDot + i) * FLOATS);
+        }
         for (let side = -1; side <= 1; side += 2) {
-          vertices[v++] = screen[j * 2] - side * half * dy / length;
-          vertices[v++] = screen[j * 2 + 1] + side * half * dx / length;
+          vertices[v++] = x - side * half * dy / length;
+          vertices[v++] = y + side * half * dx / length;
           vertices[v++] = side;
           vertices[v++] = along;
           vertices[v++] = alpha;
@@ -203,7 +234,10 @@
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertices);
     gl.uniform2f(uView, width, height);
     gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform1i(uIsDot, false);
     gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_INT, 0);
+    gl.uniform1i(uIsDot, true);
+    gl.drawArrays(gl.POINTS, firstDot, count);
   }
 
   function measure() {
@@ -213,6 +247,7 @@
     unit = Math.max(width, height) / 9;
     canvas.width = width * ratio;
     canvas.height = height * ratio;
+    gl.uniform1f(uRatio, ratio);
     gl.viewport(0, 0, canvas.width, canvas.height);
   }
 
