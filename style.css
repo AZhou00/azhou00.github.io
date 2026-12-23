@@ -129,6 +129,10 @@ header { margin-bottom: 2rem; }
   .meta { font-size: 0.9rem; }
 }
 
+@media (max-width: 360px) {
+  nav svg { display: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .paper { transition: none; }
   .paper:hover { transform: none; }
