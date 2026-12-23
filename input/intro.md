@@ -1,7 +1,7 @@
 <img class="photo" src="input_image/curry.jpg" alt="Alan eating curry at a restaurant" width="1086" height="724">Hi, this is Alan! I'm <b>a researcher at Two Sigma Investments</b>, and also
 <b>a theoretical and observational cosmologist</b>.
 I earned my Ph.D. in Physics from the University of Chicago working with Prof.
-Scott Dodelson, where I worked on (and still do) cosmology, astrophysics, and statistical learning and
+Scott Dodelson. There I worked on (and still do) cosmology, astrophysics, and statistical learning and
 inference. I use deep probabilistic models to reconstruct the evolutionary
 trajectory of our universe using large observational data sets. I like forward
 probabilistic modeling, differentiable algorithms, and finding patterns across

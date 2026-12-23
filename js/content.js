@@ -4,7 +4,7 @@ const MONTHS = 'janfebmaraprmayjunjulaugsepoctnovdec';
 async function load(path, id, render) {
   const target = document.getElementById(id);
   try {
-    const response = await fetch(path);
+    const response = await fetch(path, { cache: 'no-cache' });
     if (!response.ok) throw new Error(response.status);
     target.innerHTML = render(await response.text());
   } catch (error) {
