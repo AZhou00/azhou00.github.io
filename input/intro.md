@@ -7,7 +7,7 @@ trajectory of our universe using large observational data sets. I like forward
 probabilistic modeling, differentiable algorithms, and finding patterns across
 low SNR data ♭
 
-<img class="photo left" src="input_image/race.jpg" alt="Alan biting a race medal" width="830" height="724">While at [UChicago](https://www.uchicago.edu), I was part of the [Kavli
+While at [UChicago](https://www.uchicago.edu), I was part of the [Kavli
 Institute for Cosmological Physics](https://kavlicosmo.uchicago.edu/) and the
 [SkAI Institute](https://skai-institute.org/) for artificial intelligence
 research. My first two years of Ph.D. were at [CMU](https://www.cmu.edu/physics/),
@@ -22,5 +22,5 @@ Fellow](https://www.janestreet.com/join-jane-street/programs-and-events/grf-prof
 In case you are wondering - the background is a doppler shifted PhysRevE.50.R647 case R attractor!
 <br/>
 ## A short bio
-I grew up in Beijing, China. I attended high school in [Pebble Beach CA](https://stevensonschool.org/) (after a short stay in Miami), went to [Duke University](https://duke.edu/) for undergrad, spent two years at [Carnegie Mellon University](https://www.cmu.edu/), and then at [UChicago](https://www.uchicago.edu). I enjoy exploring all the little corners of this world! Before working on cosmology, I researched at the Large Hadron Collider at [CERN](https://www.home.cern/) in Geneva, did classical archeology and early modern art history in Rome, studied at the [Duke Kunshan](https://www.dukekunshan.edu.cn/) campus near Shanghai, and was very interested in [QFT and nuclear theories](https://arxiv.org/abs/2111.13780)! I was incredibly lucky to have met so many great mentors, who showed me how all these fields shared the same indelible human touch. I am really looking forward to sharing some of this journey here, and please bear with me as I figure out how this website works!
+<img class="photo left" src="input_image/race.jpg" alt="Alan biting a race medal" width="830" height="724">I grew up in Beijing, China. I attended high school in [Pebble Beach CA](https://stevensonschool.org/) (after a short stay in Miami), went to [Duke University](https://duke.edu/) for undergrad, spent two years at [Carnegie Mellon University](https://www.cmu.edu/), and then at [UChicago](https://www.uchicago.edu). I enjoy exploring all the little corners of this world! Before working on cosmology, I researched at the Large Hadron Collider at [CERN](https://www.home.cern/) in Geneva, did classical archeology and early modern art history in Rome, studied at the [Duke Kunshan](https://www.dukekunshan.edu.cn/) campus near Shanghai, and was very interested in [QFT and nuclear theories](https://arxiv.org/abs/2111.13780)! I was incredibly lucky to have met so many great mentors, who showed me how all these fields shared the same indelible human touch. I am really looking forward to sharing some of this journey here, and please bear with me as I figure out how this website works!
 
