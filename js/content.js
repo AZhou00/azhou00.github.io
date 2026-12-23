@@ -43,7 +43,7 @@ function parseBib(source) {
 function authorList(authors) {
   return authors.split(' and ').map(author => {
     const name = author.split(',').reverse().join(' ').trim();
-    return name === SELF ? `<b><u><i>${name}</i></u></b>` : name;
+    return name === SELF ? `<b>${name}</b>` : name;
   }).join(', ');
 }
 
