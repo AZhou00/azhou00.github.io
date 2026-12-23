@@ -7,12 +7,12 @@
   const DISTANCE = 15;
   const STEPS = [2, 4, 7, 3, 10, 5, 13, 6, 16, 8]; // each hair reaches towards the position this many steps newer
   const FLOATS = 7;          // x, y, across, along, alpha, tint, seed
-  const NEARBY_LINES = 200000; // most lines the nearby brush draws in one frame
+  const LINES = 200000;      // room for the lines of the nearby, shaded and ribbon brushes in one frame
   const WINDOW = 24;         // a joining brush looks this many positions along its own trail
   const JOINED = 8000;       // about this many positions take part in joining neighbouring strokes
 
   const settings = {
-    brush: 'fur', // or 'nearby' or 'shaded'
+    brush: 'fur', // or 'nearby', 'shaded' or 'ribbon'
     strokes: 0.3,  // multiple of one stroke per 1800 square pixels (kept within 180 to 900)
     trail: 80,     // stored positions per stroke
     width: 0.25,
@@ -27,6 +27,10 @@
     opacity: 0.3,
     shadedOpacity: 0.1,
     join: false,    // also join neighbouring strokes
+    // The ribbon brush.
+    threads: 12,    // per stroke
+    spread: 0.2,    // how differently the threads are damped
+    ribbonOpacity: 0.12,
   };
 
   const canvas = document.getElementById('background');
@@ -113,6 +117,10 @@
   let wobble; // sideways shake, brush pressure and a random x, y offset, per position
   let px, py; // where each position was last drawn
   let h;      // next free float for lines in the vertex array
+  let fibres, threads, history; // ribbon brush: threads per stroke, their motion and past positions
+  let owed = 0;       // spring steps due, at 60 a second
+  let written = 0;    // the last sample put into the history
+  let stale = true;   // the threads need gathering back onto their strokes
 
   function orient() {
     tilt.x += (pointer.x - tilt.x) * 0.03;
@@ -143,6 +151,7 @@
     Object.assign(strokes[i], {
       age: 0,
       filled: 1, // positions that differ; the rest still sit at the start
+      fresh: true, // its threads still need gathering
       // Short, so strokes never pile up where the flow converges, but long enough for a long trail to unroll.
       life: 5 + 5 * Math.random() + Math.max(trail * SAMPLE - 6, 0),
       size: 1.6 + 2.2 * Math.random() ** 2, // pixels
@@ -152,6 +161,7 @@
 
   function advance(seconds) {
     pending += seconds;
+    owed += seconds * 60;
     const store = pending >= SAMPLE;
     if (store) {
       pending %= SAMPLE;
@@ -247,8 +257,61 @@
     });
   }
 
+  // The "ribbon" brush, after Mr. doob's Harmony: threads chase each stroke's moving point like springs, each
+  // damped a little differently, so they fan out on turns and gather on straight runs.
+  function ribbon() {
+    const steps = Math.min(Math.floor(owed), 4);
+    owed %= 1;
+    const slot = samples % trail, store = samples !== written;
+    written = samples;
+    const skip = Math.max(1, Math.ceil(count * fibres * trail / (0.9 * LINES))); // coarser when there is a lot
+    strokes.forEach((stroke, i) => {
+      const tx = px[i * trail], ty = py[i * trail];
+      for (let n = 0; n < fibres; n++) {
+        const t = (i * fibres + n) * 5, own = (i * fibres + n) * trail * 2;
+        if (stale || stroke.fresh) {
+          threads.set([tx, ty, 0, 0, Math.random() - 0.5], t);
+          for (let k = 0; k < trail * 2; k += 2) {
+            history[own + k] = tx;
+            history[own + k + 1] = ty;
+          }
+        }
+        const ease = 0.7 + settings.spread * threads[t + 4];
+        let x = threads[t], y = threads[t + 1], ax = threads[t + 2], ay = threads[t + 3];
+        for (let s = 0; s < steps; s++) {
+          ax = (ax + (x - tx) * 0.1) * ease;
+          ay = (ay + (y - ty) * 0.1) * ease;
+          x -= ax;
+          y -= ay;
+        }
+        threads[t] = x;
+        threads[t + 1] = y;
+        threads[t + 2] = ax;
+        threads[t + 3] = ay;
+        if (store) {
+          history[own + slot * 2] = x;
+          history[own + slot * 2 + 1] = y;
+        }
+        let fromX = x, fromY = y, fromAlpha = stroke.ink;
+        for (let k = samples % skip; k < trail; k += skip) { // k samples ago
+          const at = own + ((slot - k + trail) % trail) * 2;
+          const alpha = stroke.ink * (1 - 0.6 * k / trail);
+          put(fromX, fromY, 0, fromAlpha, stroke.tint, 0);
+          put(history[at], history[at + 1], 0, alpha, stroke.tint, 0);
+          fromX = history[at];
+          fromY = history[at + 1];
+          fromAlpha = alpha;
+        }
+      }
+      stroke.fresh = false;
+    });
+    stale = false;
+  }
+
   function draw() {
-    const fur = settings.brush === 'fur', shaded = settings.brush === 'shaded';
+    const { brush } = settings;
+    const fur = brush === 'fur', shaded = brush === 'shaded', joins = shaded || brush === 'nearby';
+    const inked = fur || brush === 'nearby'; // whether the stroke itself is drawn
     let v = 0; // next trail vertex
     h = firstHair * FLOATS;
     strokes.forEach((stroke, i) => {
@@ -280,7 +343,8 @@
         * smooth(0.5, 1, DISTANCE / headDepth);
       const alpha = Math.min(0.42 * settings.darkness * presence, 1);
       stroke.tint = tint;
-      stroke.ink = (shaded ? settings.shadedOpacity : settings.opacity) * presence; // for the joining brushes
+      const opacity = shaded ? settings.shadedOpacity : joins ? settings.opacity : settings.ribbonOpacity;
+      stroke.ink = opacity * presence; // for the line brushes
       const reach = 5 * stroke.size * settings.branch;
 
       for (let j = 0; j < trail; j++) {
@@ -321,9 +385,11 @@
           put(x - 0.9 * hx, y - 0.9 * hy, along, 0, tint, stroke.seed);
         }
       }
-      if (!fur) joinOwnTrail(i);
+      if (joins) joinOwnTrail(i);
     });
-    if (!fur && settings.join) joinNeighbours();
+    if (joins && settings.join) joinNeighbours();
+    if (brush === 'ribbon') ribbon();
+    else stale = true;
 
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertices, 0, h);
     gl.uniform2f(uView, width, height);
@@ -334,7 +400,7 @@
     // Keep the darker colour where ink overlaps, so strokes join without a blot.
     gl.blendEquation(gl.MIN);
     gl.uniform1i(uIsHair, false);
-    if (!shaded) gl.drawElements(gl.TRIANGLES, count * (trail - 1) * 6, gl.UNSIGNED_INT, 0); // no main line
+    if (inked) gl.drawElements(gl.TRIANGLES, count * (trail - 1) * 6, gl.UNSIGNED_INT, 0);
   }
 
   function build() {
@@ -348,9 +414,13 @@
     run = new Float32Array(trail); // distance along the stroke from its head
     px = new Float32Array(count * trail);
     py = new Float32Array(count * trail);
+    fibres = settings.threads;
+    threads = new Float32Array(count * fibres * 5);
+    history = new Float32Array(count * fibres * trail * 2);
+    stale = true;
     // Two vertices per stored position for the trails, then two per line of either brush.
     firstHair = count * trail * 2;
-    vertices = new Float32Array((firstHair + Math.max(count * trail * hairs, NEARBY_LINES) * 2) * FLOATS);
+    vertices = new Float32Array((firstHair + Math.max(count * trail * hairs, LINES) * 2) * FLOATS);
     gl.bufferData(gl.ARRAY_BUFFER, vertices.byteLength, gl.DYNAMIC_DRAW);
 
     const indices = new Uint32Array(count * (trail - 1) * 6);

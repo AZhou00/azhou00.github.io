@@ -15,10 +15,13 @@
     ['inset', 'Line inset', 0, 0.4, 0.01, 'nearby'],
     ['opacity', 'Line opacity', 0.01, 0.59, 0.01, 'nearby'],
     ['shadedOpacity', 'Line opacity', 0.01, 0.19, 0.01, 'shaded'],
+    ['threads', 'Threads per stroke', 2, 22, 1, 'ribbon'],
+    ['spread', 'Spread', 0.02, 0.38, 0.01, 'ribbon'],
+    ['ribbonOpacity', 'Line opacity', 0.02, 0.22, 0.01, 'ribbon'],
     ['darkness', 'Darkness', 0.02, 0.38, 0.01, 'fur nearby'],
     ['speed', 'Speed', 0, 6, 0.1],
   ];
-  const resized = ['strokes', 'trail', 'hairs']; // these need new buffers
+  const resized = ['strokes', 'trail', 'hairs', 'threads']; // these need new buffers
   const defaults = { ...ink.settings };
 
   const style = document.createElement('style');
@@ -30,7 +33,7 @@
     #tune summary { padding: 10px 14px; cursor: pointer; font-weight: 600; }
     #tune form { width: 220px; padding: 0 14px 10px; }
     #tune label { display: block; }
-    #tune [hidden] { display: none; }
+    #tune [hidden] { display: none !important; }
     #tune .choice { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 6px; }
     #tune .choice label { white-space: nowrap; }
     #tune .choice input { margin: 0 5px 0 0; vertical-align: -1px; accent-color: var(--link); }
@@ -51,7 +54,8 @@
     <div class="choice">Brush
       <label><input type="radio" name="brush" value="fur">Fur</label>
       <label><input type="radio" name="brush" value="nearby">Nearby</label>
-      <label><input type="radio" name="brush" value="shaded">Shaded</label></div>
+      <label><input type="radio" name="brush" value="shaded">Shaded</label>
+      <label><input type="radio" name="brush" value="ribbon">Ribbon</label></div>
     <div class="choice" data-brush="nearby shaded"><label><input type="checkbox" name="join">Join neighboring strokes</label></div>
     ${sliders.map(([key, label, min, max, step, brush = '']) =>
     `<label data-brush="${brush}">${label} <output></output><input type="range" name="${key}" min="${min}" max="${max}" step="${step}"></label>`
@@ -76,7 +80,7 @@
         : key === 'distance' ? `${value} (${Math.round(Math.sqrt(value))} px)` : value;
       if (applies(only)) values.push(`${key}=${value}`);
     }
-    if (brush !== 'fur') values.push(`join=${join ? 'on' : 'off'}`);
+    if (applies('nearby shaded')) values.push(`join=${join ? 'on' : 'off'}`);
     text.value = `${values.join(', ')} (${ink.count} strokes on a ${innerWidth}x${innerHeight} screen)`;
     form.elements.copy.textContent = 'Copy settings';
   }
