@@ -82,7 +82,7 @@ header { margin-bottom: 2rem; padding-bottom: 1rem; border-bottom: 1px solid var
 .photo.left { float: left; margin: 0.3rem 2rem 1rem 0; }
 #intro h2 { clear: both; }
 
-#intro { font-size: 1.3rem; line-height: 1.35; }
+#intro { font-size: 1.1rem; line-height: 1.4; }
 #intro p:first-child { margin-top: 0; }
 
 #papers {
@@ -109,7 +109,7 @@ header { margin-bottom: 2rem; padding-bottom: 1rem; border-bottom: 1px solid var
 .paper h3 a { color: var(--heading); }
 .paper h3 a:hover { color: var(--link); }
 .authors b { color: var(--link); }
-.paper h3 { margin: 0 0 0.6rem; font-size: 1.15rem; line-height: 1.25; }
+.paper h3 { margin: 0 0 0.6rem; font-size: 1.1rem; line-height: 1.25; }
 .paper p { margin: 0 0 0.4rem; line-height: 1.25; }
 .authors { font-size: 1rem; }
 .meta { font-size: 0.95rem; color: var(--muted); }
@@ -117,7 +117,6 @@ header { margin-bottom: 2rem; padding-bottom: 1rem; border-bottom: 1px solid var
 @media (max-width: 900px) {
   h1 { font-size: 2.2rem; }
   .subtitle { font-size: 1.3rem; }
-  #intro { font-size: 1.2rem; }
 }
 
 @media (max-width: 600px) {
@@ -130,11 +129,11 @@ header { margin-bottom: 2rem; padding-bottom: 1rem; border-bottom: 1px solid var
   h2 { font-size: 1.6rem; }
   .subtitle { font-size: 1.05rem; margin-top: 0.3rem; }
   .photo, .photo.left { float: none; display: block; width: 100%; margin: 0 0 1rem; }
-  #intro { font-size: 1.05rem; line-height: 1.4; }
+  #intro { font-size: 1rem; }
   #papers { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
   .paper { gap: 0.6rem; padding: 0.75rem; }
   .paper img { height: 120px; align-self: flex-start; }
-  .paper h3 { margin-bottom: 0.4rem; font-size: 1.05rem; }
+  .paper h3 { margin-bottom: 0.4rem; font-size: 1rem; }
   .authors { font-size: 1rem; }
   .meta { font-size: 0.95rem; }
 }
