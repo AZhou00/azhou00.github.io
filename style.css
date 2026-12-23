@@ -70,13 +70,16 @@ section:first-child { padding-top: 1.5rem; padding-bottom: 0.5rem; }
 
 header { margin-bottom: 2rem; }
 .bio { display: flow-root; }
-.portrait {
+.photo {
   float: right;
-  width: 280px;
+  clear: both;
+  width: 45%;
   height: auto;
-  margin: 0 0 1rem 2.5rem;
+  margin: 0.3rem 0 1rem 2rem;
   border-radius: 10px;
 }
+.photo.left { float: left; margin: 0.3rem 2rem 1rem 0; }
+#intro h2 { clear: both; }
 
 #intro { font-size: 1.3rem; line-height: 1.45; }
 #intro p:first-child { margin-top: 0; }
@@ -106,7 +109,6 @@ header { margin-bottom: 2rem; }
 @media (max-width: 900px) {
   h1 { font-size: 2.2rem; }
   .subtitle { font-size: 1.3rem; }
-  .portrait { width: 220px; margin-left: 1.5rem; }
   #intro { font-size: 1.2rem; }
 }
 
@@ -119,7 +121,7 @@ header { margin-bottom: 2rem; }
   h1 { font-size: 1.8rem; }
   h2 { font-size: 1.6rem; }
   .subtitle { font-size: 1.05rem; margin-top: 0.3rem; }
-  .portrait { float: none; display: block; width: 62%; margin: 0 auto 1.25rem; }
+  .photo, .photo.left { float: none; display: block; width: 100%; margin: 0 0 1rem; }
   #intro { font-size: 1.05rem; line-height: 1.5; }
   #papers { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
   .paper { gap: 0.6rem; padding: 0.75rem; }
