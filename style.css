@@ -26,7 +26,7 @@ body {
   height: 100vh;
   height: 100lvh;
   z-index: -1;
-  --dim: rgba(0, 0, 0, 0.28);
+  --dim: rgba(0, 0, 0, 0.36);
   -webkit-mask-image: linear-gradient(90deg, #000 calc(50% - 560px), var(--dim) calc(50% - 400px), var(--dim) calc(50% + 400px), #000 calc(50% + 560px));
   mask-image: linear-gradient(90deg, #000 calc(50% - 560px), var(--dim) calc(50% - 400px), var(--dim) calc(50% + 400px), #000 calc(50% + 560px));
 }
