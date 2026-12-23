@@ -4,15 +4,19 @@
   const ink = window.ink;
   if (!ink) return;
 
-  const sliders = [ // setting, label, min, max, step
-    ['strokes', 'Number of strokes', 0.2, 2.5, 0.05],
-    ['trail', 'Trail length', 8, 100, 1],
-    ['width', 'Stroke width', 0, 3, 0.05],
-    ['jitter', 'Jitter', 0, 8, 0.1],
-    ['branch', 'Branch length', 0, 6, 0.1],
-    ['hairs', 'Branch density', 0, 8, 1],
-    ['darkness', 'Darkness', 0.2, 2.5, 0.05],
-    ['speed', 'Speed', 0, 3, 0.05],
+  const sliders = [ // setting, label, min, max, step, brush; each default sits mid-slider
+    ['strokes', 'Number of strokes', 0.02, 0.58, 0.01],
+    ['trail', 'Trail length', 20, 140, 1],
+    ['width', 'Stroke width', 0.01, 0.49, 0.01, 'fur nearby'],
+    ['jitter', 'Jitter', 0, 16, 0.2],
+    ['branch', 'Branch length', 0, 7.4, 0.1, 'fur'],
+    ['hairs', 'Branch density', 2, 10, 1, 'fur'],
+    ['distance', 'Connection distance', 100, 1900, 50, 'nearby shaded'],
+    ['inset', 'Line inset', 0, 0.4, 0.01, 'nearby'],
+    ['opacity', 'Line opacity', 0.01, 0.59, 0.01, 'nearby'],
+    ['shadedOpacity', 'Line opacity', 0.01, 0.19, 0.01, 'shaded'],
+    ['darkness', 'Darkness', 0.02, 0.38, 0.01, 'fur nearby'],
+    ['speed', 'Speed', 0, 6, 0.1],
   ];
   const resized = ['strokes', 'trail', 'hairs']; // these need new buffers
   const defaults = { ...ink.settings };
@@ -20,18 +24,22 @@
   const style = document.createElement('style');
   style.textContent = `
     #tune { position: fixed; right: 12px; bottom: 12px; z-index: 2; box-sizing: border-box;
-      max-height: calc(100vh - 80px); overflow: auto; background: var(--bg); color: var(--text);
+      max-height: calc(100vh - 72px); overflow: auto; background: var(--bg); color: var(--text);
       border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.12);
-      font: 13px/1.4 system-ui, sans-serif; }
-    #tune summary { padding: 11px 14px; cursor: pointer; font-weight: 600; }
-    #tune form { width: 220px; padding: 0 14px 12px; }
-    #tune label { display: block; margin-bottom: 4px; }
+      font: 13px/1.3 system-ui, sans-serif; }
+    #tune summary { padding: 10px 14px; cursor: pointer; font-weight: 600; }
+    #tune form { width: 220px; padding: 0 14px 10px; }
+    #tune label { display: block; }
+    #tune [hidden] { display: none; }
+    #tune .choice { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 6px; }
+    #tune .choice label { white-space: nowrap; }
+    #tune .choice input { margin: 0 5px 0 0; vertical-align: -1px; accent-color: var(--link); }
     #tune output { float: right; font-variant-numeric: tabular-nums; }
-    #tune input { display: block; width: 100%; height: 26px; margin: 0; accent-color: var(--link); }
-    #tune textarea { box-sizing: border-box; width: 100%; height: 96px; margin: 6px 0; resize: none;
-      font: 12px/1.35 ui-monospace, monospace; background: transparent; color: inherit;
+    #tune input[type=range] { display: block; width: 100%; height: 19px; margin: 0; accent-color: var(--link); }
+    #tune textarea { box-sizing: border-box; width: 100%; height: 60px; margin: 6px 0; resize: none;
+      font: 11px/1.3 ui-monospace, monospace; background: transparent; color: inherit;
       border: 1px solid var(--line); border-radius: 6px; }
-    #tune button { font: inherit; padding: 7px 12px; margin-right: 6px; cursor: pointer;
+    #tune button { font: inherit; padding: 6px 12px; margin-right: 6px; cursor: pointer;
       background: transparent; color: inherit; border: 1px solid var(--line); border-radius: 6px; }
     @media (max-width: 600px) { #tune { max-height: 55vh; } } /* leave room to watch the strokes */
   `;
@@ -39,24 +47,37 @@
 
   const panel = document.createElement('details');
   panel.id = 'tune';
-  panel.innerHTML = `<summary>Tune strokes</summary><form>${sliders.map(([key, label, min, max, step]) =>
-    `<label>${label} <output></output><input type="range" name="${key}" min="${min}" max="${max}" step="${step}"></label>`
+  panel.innerHTML = `<summary>Tune strokes</summary><form>
+    <div class="choice">Brush
+      <label><input type="radio" name="brush" value="fur">Fur</label>
+      <label><input type="radio" name="brush" value="nearby">Nearby</label>
+      <label><input type="radio" name="brush" value="shaded">Shaded</label></div>
+    <div class="choice" data-brush="nearby shaded"><label><input type="checkbox" name="join">Join neighboring strokes</label></div>
+    ${sliders.map(([key, label, min, max, step, brush = '']) =>
+    `<label data-brush="${brush}">${label} <output></output><input type="range" name="${key}" min="${min}" max="${max}" step="${step}"></label>`
   ).join('')}<textarea readonly aria-label="Current settings"></textarea>
     <button type="button" name="copy">Copy settings</button><button type="button" name="restore">Reset</button></form>`;
   document.body.append(panel);
 
   const form = panel.querySelector('form');
   const text = form.querySelector('textarea');
-  const inputs = sliders.map(([key]) => form.elements[key]);
 
   function show() {
-    for (const input of inputs) {
-      const value = ink.settings[input.name];
+    const { brush, join } = ink.settings;
+    const applies = brushes => !brushes || brushes.split(' ').includes(brush);
+    for (const element of form.querySelectorAll('[data-brush]')) element.hidden = !applies(element.dataset.brush);
+    form.elements.brush.value = brush;
+    form.elements.join.checked = join;
+    const values = [`brush=${brush}`];
+    for (const [key, , , , , only] of sliders) {
+      const input = form.elements[key], value = ink.settings[key];
       input.value = value;
-      input.previousElementSibling.textContent = input.name === 'strokes' ? `${value} (${ink.count})` : value;
+      input.previousElementSibling.textContent = key === 'strokes' ? `${value} (${ink.count})`
+        : key === 'distance' ? `${value} (${Math.round(Math.sqrt(value))} px)` : value;
+      if (applies(only)) values.push(`${key}=${value}`);
     }
-    text.value = sliders.map(([key]) => `${key}=${ink.settings[key]}`).join(', ')
-      + ` (${ink.count} strokes on a ${innerWidth}x${innerHeight} screen)`;
+    if (brush !== 'fur') values.push(`join=${join ? 'on' : 'off'}`);
+    text.value = `${values.join(', ')} (${ink.count} strokes on a ${innerWidth}x${innerHeight} screen)`;
     form.elements.copy.textContent = 'Copy settings';
   }
 
@@ -73,9 +94,10 @@
     });
   }
 
-  form.addEventListener('input', event => {
-    ink.settings[event.target.name] = Number(event.target.value);
-    apply(resized.includes(event.target.name));
+  form.addEventListener('input', ({ target }) => {
+    ink.settings[target.name] = target.type === 'checkbox' ? target.checked
+      : target.type === 'radio' ? target.value : Number(target.value);
+    apply(resized.includes(target.name));
   });
   form.elements.restore.addEventListener('click', () => {
     Object.assign(ink.settings, defaults);

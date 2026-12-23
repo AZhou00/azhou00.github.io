@@ -5,18 +5,28 @@
   const SPEED = 0.13;        // attractor time per second
   const CENTER = [-0.5, 0.9, -0.4];
   const DISTANCE = 15;
-  const STEPS = [2, 4, 7, 3, 10, 5, 13, 6]; // each hair reaches towards the position this many steps newer
+  const STEPS = [2, 4, 7, 3, 10, 5, 13, 6, 16, 8]; // each hair reaches towards the position this many steps newer
   const FLOATS = 7;          // x, y, across, along, alpha, tint, seed
+  const NEARBY_LINES = 200000; // most lines the nearby brush draws in one frame
+  const WINDOW = 24;         // a joining brush looks this many positions along its own trail
+  const JOINED = 8000;       // about this many positions take part in joining neighbouring strokes
 
   const settings = {
-    strokes: 1,    // multiple of one stroke per 1800 square pixels (kept within 180 to 900)
-    trail: 40,     // stored positions per stroke
-    width: 1,
-    jitter: 2.5,   // sideways shake
-    branch: 2.2,   // hair length
-    hairs: 5,      // hairs per position, up to STEPS.length
-    darkness: 1,
-    speed: 1,
+    brush: 'fur', // or 'nearby' or 'shaded'
+    strokes: 0.3,  // multiple of one stroke per 1800 square pixels (kept within 180 to 900)
+    trail: 80,     // stored positions per stroke
+    width: 0.25,
+    jitter: 8,     // sideways shake
+    branch: 3.7,   // hair length
+    hairs: 6,      // hairs per position, up to STEPS.length
+    darkness: 0.2,
+    speed: 3,
+    // The nearby and shaded brushes.
+    distance: 1000, // join positions whose squared distance in pixels is below this
+    inset: 0.2,     // share of each join left undrawn at both ends
+    opacity: 0.3,
+    shadedOpacity: 0.1,
+    join: false,    // also join neighbouring strokes
   };
 
   const canvas = document.getElementById('background');
@@ -96,10 +106,13 @@
   let m;                   // column-major view rotation
   let time = 0;
   let pending = 0;
+  let samples = 0;         // positions stored so far
 
   // Sized by build() from the settings.
   let count, trail, hairs, strokes, trails, firstHair, vertices, screen, run;
   let wobble; // sideways shake, brush pressure and a random x, y offset, per position
+  let px, py; // where each position was last drawn
+  let h;      // next free float for lines in the vertex array
 
   function orient() {
     tilt.x += (pointer.x - tilt.x) * 0.03;
@@ -129,7 +142,9 @@
     }
     Object.assign(strokes[i], {
       age: 0,
-      life: 5 + 5 * Math.random(), // short, so strokes never pile up where the flow converges
+      filled: 1, // positions that differ; the rest still sit at the start
+      // Short, so strokes never pile up where the flow converges, but long enough for a long trail to unroll.
+      life: 5 + 5 * Math.random() + Math.max(trail * SAMPLE - 6, 0),
       size: 1.6 + 2.2 * Math.random() ** 2, // pixels
       seed: 100 * Math.random(),
     });
@@ -138,10 +153,14 @@
   function advance(seconds) {
     pending += seconds;
     const store = pending >= SAMPLE;
-    if (store) pending %= SAMPLE;
+    if (store) {
+      pending %= SAMPLE;
+      samples++;
+    }
     strokes.forEach((stroke, i) => {
       const head = i * trail * 3;
       if (store) {
+        stroke.filled = Math.min(stroke.filled + 1, trail);
         trails.copyWithin(head + 3, head, head + (trail - 1) * 3);
         const w = i * trail * 4;
         wobble.copyWithin(w + 4, w, w + (trail - 1) * 4);
@@ -169,18 +188,69 @@
 
   const smooth = (from, to, value) => Math.min(Math.max((value - from) / (to - from), 0), 1);
 
+  function put(x, y, along, alpha, tint, seed) {
+    vertices[h++] = x;
+    vertices[h++] = y;
+    vertices[h++] = 0;
+    vertices[h++] = along;
+    vertices[h++] = alpha;
+    vertices[h++] = tint;
+    vertices[h++] = seed;
+  }
+
+  // Join two positions that are close. The "nearby" brush leaves a gap at both ends. The "shaded" brush, after
+  // Mr. doob's Harmony, draws the whole line, darker the closer the two are.
+  function link(a, b, alpha, tint) {
+    const dx = px[b] - px[a], dy = py[b] - py[a];
+    const d = dx * dx + dy * dy;
+    if (d >= settings.distance || h >= vertices.length) return;
+    const shaded = settings.brush === 'shaded';
+    if (shaded) alpha *= 1 - d / settings.distance;
+    const k = shaded ? 0 : settings.inset;
+    put(px[a] + k * dx, py[a] + k * dy, 0, alpha, tint, 0);
+    put(px[b] - k * dx, py[b] - k * dy, 0, alpha, tint, 0);
+  }
+
+  function joinOwnTrail(i) {
+    const { ink, tint, filled } = strokes[i];
+    const end = i * trail + filled;
+    for (let a = i * trail; a < end; a++) {
+      for (let b = a + 1; b < Math.min(a + WINDOW, end); b++) {
+        link(a, b, ink * (1 - 0.6 * (b - i * trail) / trail), tint);
+      }
+    }
+  }
+
+  // The same joins between different strokes, found through a grid with cells as wide as the reach.
+  function joinNeighbours() {
+    const cell = Math.sqrt(settings.distance);
+    const columns = Math.ceil(width / cell) + 1, rows = Math.ceil(height / cell) + 1;
+    const first = new Int32Array(columns * rows).fill(-1);
+    const next = new Int32Array(count * trail);
+    const clamp = (value, limit) => Math.min(Math.max(value, 0), limit - 1);
+    const stride = Math.max(3, Math.ceil(count * trail / JOINED)); // thins out when there is a lot to join
+    strokes.forEach(({ ink, tint, filled }, i) => {
+      for (let j = samples % stride; j < filled; j += stride) {
+        const a = i * trail + j;
+        const column = clamp(Math.floor(px[a] / cell), columns), row = clamp(Math.floor(py[a] / cell), rows);
+        for (let y = Math.max(row - 1, 0); y <= Math.min(row + 1, rows - 1); y++) {
+          for (let x = Math.max(column - 1, 0); x <= Math.min(column + 1, columns - 1); x++) {
+            for (let b = first[y * columns + x]; b >= 0; b = next[b]) {
+              const other = Math.floor(b / trail);
+              if (other !== i) link(a, b, Math.min(ink, strokes[other].ink) * (1 - 0.6 * j / trail), tint);
+            }
+          }
+        }
+        next[a] = first[row * columns + column];
+        first[row * columns + column] = a;
+      }
+    });
+  }
+
   function draw() {
-    let v = 0;                     // next trail vertex
-    let h = firstHair * FLOATS;    // next hair vertex
-    const put = (x, y, across, along, alpha, tint, seed) => {
-      vertices[h++] = x;
-      vertices[h++] = y;
-      vertices[h++] = across;
-      vertices[h++] = along;
-      vertices[h++] = alpha;
-      vertices[h++] = tint;
-      vertices[h++] = seed;
-    };
+    const fur = settings.brush === 'fur', shaded = settings.brush === 'shaded';
+    let v = 0; // next trail vertex
+    h = firstHair * FLOATS;
     strokes.forEach((stroke, i) => {
       let headDepth = DISTANCE;
       for (let j = 0; j < trail; j++) {
@@ -206,8 +276,11 @@
       const [vx, vy, vz] = stroke.velocity;
       const speed = Math.hypot(vx, vy, vz) || 1;
       const tint = Math.min(Math.max(-(m[2] * vx + m[5] * vy + m[8] * vz) / speed * 1.3, -1), 1);
-      const alpha = Math.min(0.42 * settings.darkness * smooth(0, 1.2, stroke.age)
-        * smooth(0, 1.5, stroke.life - stroke.age) * smooth(0.5, 1, DISTANCE / headDepth), 1);
+      const presence = smooth(0, 1.2, stroke.age) * smooth(0, 1.5, stroke.life - stroke.age)
+        * smooth(0.5, 1, DISTANCE / headDepth);
+      const alpha = Math.min(0.42 * settings.darkness * presence, 1);
+      stroke.tint = tint;
+      stroke.ink = (shaded ? settings.shadedOpacity : settings.opacity) * presence; // for the joining brushes
       const reach = 5 * stroke.size * settings.branch;
 
       for (let j = 0; j < trail; j++) {
@@ -223,6 +296,8 @@
         const shake = settings.jitter * wobble[w];
         const x = screen[j * 2] - shake * dy / length;
         const y = screen[j * 2 + 1] + shake * dx / length;
+        px[i * trail + j] = x;
+        py[i * trail + j] = y;
         for (let side = -1; side <= 1; side += 2) {
           vertices[v++] = x - side * half * dy / length;
           vertices[v++] = y + side * half * dx / length;
@@ -234,7 +309,7 @@
         }
         // Fur, after the neighbour-point brush of Mr. doob's Harmony: reach towards a nearby newer point,
         // loosely, and draw the hair the opposite way.
-        for (let s = 0; s < hairs; s++) {
+        for (let s = 0; fur && s < hairs; s++) {
           const n = j - STEPS[s];
           if (n < 0) continue;
           const q = (i * trail + n) * 4;
@@ -242,11 +317,13 @@
           const hy = 0.5 * (screen[n * 2 + 1] - screen[j * 2 + 1]) + reach * wobble[q + 3];
           // Where positions bunch up the hairs would pile into a blot, so they fade out there.
           const fade = alpha * (1 - 0.5 * along) * smooth(0.5, 3, run[j] - run[j - 1]);
-          put(x + 0.1 * hx, y + 0.1 * hy, 0, along, fade, tint, stroke.seed);
-          put(x - 0.9 * hx, y - 0.9 * hy, 0, along, 0, tint, stroke.seed);
+          put(x + 0.1 * hx, y + 0.1 * hy, along, fade, tint, stroke.seed);
+          put(x - 0.9 * hx, y - 0.9 * hy, along, 0, tint, stroke.seed);
         }
       }
+      if (!fur) joinOwnTrail(i);
     });
+    if (!fur && settings.join) joinNeighbours();
 
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertices, 0, h);
     gl.uniform2f(uView, width, height);
@@ -257,7 +334,7 @@
     // Keep the darker colour where ink overlaps, so strokes join without a blot.
     gl.blendEquation(gl.MIN);
     gl.uniform1i(uIsHair, false);
-    gl.drawElements(gl.TRIANGLES, count * (trail - 1) * 6, gl.UNSIGNED_INT, 0);
+    if (!shaded) gl.drawElements(gl.TRIANGLES, count * (trail - 1) * 6, gl.UNSIGNED_INT, 0); // no main line
   }
 
   function build() {
@@ -269,9 +346,11 @@
     wobble = new Float32Array(count * trail * 4);
     screen = new Float32Array(trail * 2);
     run = new Float32Array(trail); // distance along the stroke from its head
-    // Two vertices per stored position for the trails, then two per hair.
+    px = new Float32Array(count * trail);
+    py = new Float32Array(count * trail);
+    // Two vertices per stored position for the trails, then two per line of either brush.
     firstHair = count * trail * 2;
-    vertices = new Float32Array((firstHair + count * trail * hairs * 2) * FLOATS);
+    vertices = new Float32Array((firstHair + Math.max(count * trail * hairs, NEARBY_LINES) * 2) * FLOATS);
     gl.bufferData(gl.ARRAY_BUFFER, vertices.byteLength, gl.DYNAMIC_DRAW);
 
     const indices = new Uint32Array(count * (trail - 1) * 6);
