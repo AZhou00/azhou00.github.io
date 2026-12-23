@@ -52,9 +52,9 @@ function publications(source) {
   return parseBib(source)
     .sort((a, b) => b.year - a.year || b.month - a.month)
     .map(paper => `
-      <article class="paper">
+      <article class="paper quiet">
         ${paper.preview ? `<img src="input_image/${paper.preview}" alt="">` : ''}
-        <div class="quiet">
+        <div>
           <h3><a href="${paper.link}" target="_blank" rel="noopener">${paper.title}</a></h3>
           <p class="authors">${authorList(paper.authors)}</p>
           <p class="meta">${paper.journal} (${paper.year})</p>

@@ -85,7 +85,7 @@ header { margin-bottom: 2rem; padding-bottom: 1rem; border-bottom: 1px solid var
 #intro { font-size: 1.1rem; line-height: 1.4; }
 #intro p:first-child { margin-top: 0; }
 
-/* A sheet of paper colour, soft at the edges, holds the strokes back behind the paragraphs and each publication's text. */
+/* A sheet of paper colour, soft at the edges, holds the strokes back behind the paragraphs and each publication card. */
 .quiet { position: relative; }
 .quiet::before {
   content: '';
@@ -97,7 +97,7 @@ header { margin-bottom: 2rem; padding-bottom: 1rem; border-bottom: 1px solid var
   opacity: calc(1 - var(--behind-text, 0.2));
   pointer-events: none;
 }
-.paper .quiet::before { box-shadow: 0 0 12px 8px var(--bg); } /* tighter, to stop short of the figure */
+.paper.quiet::before { box-shadow: 0 0 12px 8px var(--bg); } /* tighter, as cards sit close together */
 
 #papers {
   display: grid;
@@ -114,12 +114,6 @@ header { margin-bottom: 2rem; padding-bottom: 1rem; border-bottom: 1px solid var
 }
 .paper:hover { background: rgba(255, 251, 240, 0.25); }
 .paper img { width: auto; max-width: 100%; height: 180px; align-self: center; object-fit: contain; mix-blend-mode: multiply; }
-.paper img {
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent), linear-gradient(transparent, #000 6%, #000 94%, transparent);
-  -webkit-mask-composite: source-in;
-  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent), linear-gradient(transparent, #000 6%, #000 94%, transparent);
-  mask-composite: intersect;
-}
 .paper h3 a { color: var(--heading); }
 .paper h3 a:hover { color: var(--link); }
 .authors b { color: var(--link); }
