@@ -112,7 +112,8 @@ header { margin-bottom: 2rem; }
 
 @media (max-width: 600px) {
   body { font-size: 1.1rem; }
-  nav { gap: 1.75rem; }
+  nav { gap: 1rem; }
+  nav a { gap: 0.3rem; font-size: 0.9rem; }
   main { padding: 4rem 0.5rem 1.5rem; }
   section, footer { padding: 0 0.9rem; }
   h1 { font-size: 1.8rem; }
