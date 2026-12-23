@@ -2,7 +2,6 @@
 @font-face { font-family: 'EB Garamond'; src: url(fonts/EBGaramond-SemiBold.woff) format('woff'); font-weight: 700; font-display: swap; }
 
 :root {
-  font-size: 112.5%; /* Garamond runs small */
   --bg: #ece3cf;
   --text: #2e281f;
   --heading: #17130d;
@@ -16,7 +15,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 1.25rem/1.7 'EB Garamond', Garamond, Georgia, serif;
+  font: 1.25rem/1.5 'EB Garamond', Garamond, Georgia, serif;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   overflow-wrap: break-word;
@@ -83,7 +82,7 @@ header { margin-bottom: 2rem; }
 .photo.left { float: left; margin: 0.3rem 2rem 1rem 0; }
 #intro h2 { clear: both; }
 
-#intro { font-size: 1.3rem; line-height: 1.45; }
+#intro { font-size: 1.3rem; line-height: 1.35; }
 #intro p:first-child { margin-top: 0; }
 
 #papers {
@@ -110,8 +109,8 @@ header { margin-bottom: 2rem; }
 .paper h3 a { color: var(--heading); }
 .paper h3 a:hover { color: var(--link); }
 .authors b { color: var(--link); }
-.paper h3 { margin: 0 0 0.6rem; font-size: 1.15rem; line-height: 1.3; }
-.paper p { margin: 0 0 0.4rem; line-height: 1.3; }
+.paper h3 { margin: 0 0 0.6rem; font-size: 1.15rem; line-height: 1.25; }
+.paper p { margin: 0 0 0.4rem; line-height: 1.25; }
 .authors { font-size: 1rem; }
 .meta { font-size: 0.95rem; color: var(--muted); }
 
@@ -124,20 +123,20 @@ header { margin-bottom: 2rem; }
 @media (max-width: 600px) {
   body { font-size: 1.1rem; }
   nav { gap: 0.8rem; }
-  nav a { gap: 0.3rem; font-size: 0.9rem; }
+  nav a { gap: 0.3rem; font-size: 1rem; }
   main { padding: 4rem 0.5rem 1.5rem; }
   section, footer { padding: 0 0.9rem; }
   h1 { font-size: 1.8rem; }
   h2 { font-size: 1.6rem; }
   .subtitle { font-size: 1.05rem; margin-top: 0.3rem; }
   .photo, .photo.left { float: none; display: block; width: 100%; margin: 0 0 1rem; }
-  #intro { font-size: 1.05rem; line-height: 1.5; }
+  #intro { font-size: 1.05rem; line-height: 1.4; }
   #papers { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
   .paper { gap: 0.6rem; padding: 0.75rem; }
   .paper img { height: 120px; align-self: flex-start; }
   .paper h3 { margin-bottom: 0.4rem; font-size: 1.05rem; }
-  .authors { font-size: 0.95rem; }
-  .meta { font-size: 0.9rem; }
+  .authors { font-size: 1rem; }
+  .meta { font-size: 0.95rem; }
 }
 
 @media (max-width: 360px) {
