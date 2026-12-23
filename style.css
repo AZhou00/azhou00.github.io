@@ -85,7 +85,7 @@ header { margin-bottom: 2rem; padding-bottom: 1rem; border-bottom: 1px solid var
 #intro { font-size: 1.1rem; line-height: 1.4; }
 #intro p:first-child { margin-top: 0; }
 
-/* A sheet of paper colour, soft at the edges, holds the strokes back behind each section's paragraphs. */
+/* A sheet of paper colour, soft at the edges, holds the strokes back behind the paragraphs and each publication's text. */
 .quiet { position: relative; }
 .quiet::before {
   content: '';
@@ -97,6 +97,7 @@ header { margin-bottom: 2rem; padding-bottom: 1rem; border-bottom: 1px solid var
   opacity: calc(1 - var(--behind-text, 0.25));
   pointer-events: none;
 }
+.paper .quiet::before { box-shadow: 0 0 12px 8px var(--bg); } /* tighter, to stop short of the figure */
 
 #papers {
   display: grid;

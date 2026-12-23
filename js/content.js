@@ -54,7 +54,7 @@ function publications(source) {
     .map(paper => `
       <article class="paper">
         ${paper.preview ? `<img src="input_image/${paper.preview}" alt="">` : ''}
-        <div>
+        <div class="quiet">
           <h3><a href="${paper.link}" target="_blank" rel="noopener">${paper.title}</a></h3>
           <p class="authors">${authorList(paper.authors)}</p>
           <p class="meta">${paper.journal} (${paper.year})</p>
